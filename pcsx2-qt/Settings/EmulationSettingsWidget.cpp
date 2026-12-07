@@ -7,6 +7,7 @@
 #include "pcsx2/Host.h"
 
 #include "EmulationSettingsWidget.h"
+#include "MainWindow.h"
 #include "QtUtils.h"
 #include "SettingWidgetBinder.h"
 #include "SettingsWindow.h"
@@ -74,12 +75,20 @@ EmulationSettingsWidget::EmulationSettingsWidget(SettingsWindow* settings_dialog
 		// Disable cheats, use the cheats panel instead
 		m_ui.systemSettingsLayout->removeWidget(m_ui.cheats);
 		m_ui.cheats->hide();
+
+		// Patching changes the disc CRC, and therefore which per-game settings apply, so this is global-only.
+		m_ui.systemSettingsLayout->removeWidget(m_ui.xdeltaPatches);
+		m_ui.xdeltaPatches->hide();
 	}
 	else
 	{
 		m_ui.rtcGroup->hide();
 
 		SettingWidgetBinder::BindWidgetToBoolSetting(sif, m_ui.cheats, "EmuCore", "EnableCheats", false);
+
+		SettingWidgetBinder::BindWidgetToBoolSetting(sif, m_ui.xdeltaPatches, "EmuCore", "EnableXdeltaPatches", true);
+		// Patched images report a different serial/CRC, so the cached game list entries are stale after a toggle.
+		connect(m_ui.xdeltaPatches, &QCheckBox::checkStateChanged, this, []() { g_main_window->refreshGameList(true, false); });
 
 		// Allow for FastCDVD for per-game settings only
 		m_ui.systemSettingsLayout->removeWidget(m_ui.fastCDVD);
@@ -133,6 +142,9 @@ EmulationSettingsWidget::EmulationSettingsWidget(SettingsWindow* settings_dialog
 		tr("Automatically loads and applies cheats on game start."));
 	dialog()->registerWidgetHelp(m_ui.hostFilesystem, tr("Enable Host Filesystem"), tr("Unchecked"),
 		tr("Allows games and homebrew to access files / folders directly on the host computer."));
+	dialog()->registerWidgetHelp(m_ui.xdeltaPatches, tr("Apply XDelta Disc Patches"), tr("Checked"),
+		tr("When a disc image has an .xdelta or .vcdiff file with the same name next to it, the patch is applied in memory "
+		   "when the disc is opened. The image file on disk is never modified. Takes effect the next time a game is started."));
 
 	dialog()->registerWidgetHelp(m_ui.optimalFramePacing, tr("Optimal Frame Pacing"), tr("Unchecked"),
 		tr("Sets the VSync queue size to 0, making every frame be completed and presented by the GS before input is polled and the next frame begins. "

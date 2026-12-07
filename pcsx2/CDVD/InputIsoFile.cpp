@@ -234,7 +234,9 @@ bool InputIsoFile::Open(std::string srcfile, Error* error)
 
 	m_blocks = m_reader->GetBlockCount();
 
-	if (const std::string patch_path = XdeltaOverlay::FindPatchForImage(m_filename); !patch_path.empty())
+	if (const std::string patch_path = Host::GetBaseBoolSettingValue("EmuCore", "EnableXdeltaPatches", true) ?
+			XdeltaOverlay::FindPatchForImage(m_filename) : std::string();
+		!patch_path.empty())
 	{
 		if (m_offset != 0 || m_type == ISOTYPE_AUDIO)
 		{

@@ -2748,6 +2748,16 @@ void FullscreenUI::DrawEmulationSettingsPage()
 	DrawToggleSetting(bsi, FSUI_ICONSTR(ICON_FA_COMPACT_DISC, "Enable CDVD Precaching"), FSUI_CSTR("Loads the disc image into RAM before starting the virtual machine."),
 		"EmuCore", "CdvdPrecache", false);
 
+	if (!IsEditingGameSettings(bsi))
+	{
+		if (DrawToggleSetting(bsi, FSUI_ICONSTR(ICON_FA_COMPACT_DISC, "Apply XDelta Disc Patches"),
+				FSUI_CSTR("Applies an .xdelta/.vcdiff file with the same name as the disc image in memory when the disc is opened."),
+				"EmuCore", "EnableXdeltaPatches", true))
+		{
+			Host::RefreshGameListAsync(true);
+		}
+	}
+
 	if (IsEditingGameSettings(bsi))
 	{
 		MenuHeading(FSUI_CSTR("Real-Time Clock"));
@@ -6320,6 +6330,7 @@ TRANSLATE_NOOP("FullscreenUI", "Enables loading cheats from pnach files.");
 TRANSLATE_NOOP("FullscreenUI", "Allows games and homebrew to access files / folders directly on the host computer.");
 TRANSLATE_NOOP("FullscreenUI", "Fast disc access, shorter loading times. Check HDLoader compatibility lists for games that are known to have issues with this.");
 TRANSLATE_NOOP("FullscreenUI", "Loads the disc image into RAM before starting the virtual machine.");
+TRANSLATE_NOOP("FullscreenUI", "Applies an .xdelta/.vcdiff file with the same name as the disc image in memory when the disc is opened.");
 TRANSLATE_NOOP("FullscreenUI", "Real-Time Clock");
 TRANSLATE_NOOP("FullscreenUI", "Manually set a real-time clock to use for the virtual PlayStation 2 instead of using your OS' system clock.");
 TRANSLATE_NOOP("FullscreenUI", "Calendar year for the virtual PS2 RTC.");
@@ -6972,6 +6983,7 @@ TRANSLATE_NOOP("FullscreenUI", "Enable Cheats");
 TRANSLATE_NOOP("FullscreenUI", "Enable Host Filesystem");
 TRANSLATE_NOOP("FullscreenUI", "Enable Fast CDVD");
 TRANSLATE_NOOP("FullscreenUI", "Enable CDVD Precaching");
+TRANSLATE_NOOP("FullscreenUI", "Apply XDelta Disc Patches");
 TRANSLATE_NOOP("FullscreenUI", "Manually Set Real-Time Clock");
 TRANSLATE_NOOP("FullscreenUI", "Year");
 TRANSLATE_NOOP("FullscreenUI", "Month");
