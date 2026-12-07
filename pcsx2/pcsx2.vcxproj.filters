@@ -734,6 +734,9 @@
     <ClCompile Include="CDVD\OutputIsoFile.cpp">
       <Filter>System\ISO</Filter>
     </ClCompile>
+    <ClCompile Include="CDVD\XdeltaOverlay.cpp">
+      <Filter>System\ISO</Filter>
+    </ClCompile>
     <ClCompile Include="CDVD\BlockdumpFileReader.cpp">
       <Filter>System\ISO</Filter>
     </ClCompile>
@@ -2299,6 +2302,9 @@
       <Filter>System\ISO</Filter>
     </ClInclude>
     <ClInclude Include="CDVD\IsoReader.h">
+      <Filter>System\ISO</Filter>
+    </ClInclude>
+    <ClInclude Include="CDVD\XdeltaOverlay.h">
       <Filter>System\ISO</Filter>
     </ClInclude>
     <ClInclude Include="SIO\Multitap\MultitapProtocol.h">

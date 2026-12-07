@@ -11,6 +11,7 @@
 
 class Error;
 class ProgressCallback;
+class XdeltaOverlay;
 
 enum isoType
 {
@@ -33,6 +34,9 @@ class InputIsoFile final
 protected:
 	std::string m_filename;
 	std::unique_ptr<ThreadedFileReader> m_reader;
+
+	// Patch applied on top of the image at load time, if a sidecar .xdelta was found.
+	std::shared_ptr<const XdeltaOverlay> m_overlay;
 
 	u32 m_current_lsn;
 

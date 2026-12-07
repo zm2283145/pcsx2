@@ -227,6 +227,7 @@ set(pcsx2CDVDSources
 	CDVD/IsoHasher.cpp
 	CDVD/IsoReader.cpp
 	CDVD/OutputIsoFile.cpp
+	CDVD/XdeltaOverlay.cpp
 	CDVD/ChdFileReader.cpp
 	CDVD/CsoFileReader.cpp
 	CDVD/GzippedFileReader.cpp
@@ -249,6 +250,7 @@ set(pcsx2CDVDHeaders
 	CDVD/IsoFileFormats.h
 	CDVD/IsoHasher.h
 	CDVD/IsoReader.h
+	CDVD/XdeltaOverlay.h
 	CDVD/zlib_indexed.h
 	)
 
@@ -1166,6 +1168,7 @@ target_link_libraries(PCSX2_FLAGS INTERFACE
 	SoundTouch::SoundTouch
 	PNG::PNG
 	LZMA::LZMA
+	xdelta3::xdelta3
 	Zstd::Zstd
 	demanglegnu
 	ccc

@@ -7,6 +7,7 @@
 #include "CDVD/FlatFileReader.h"
 #include "CDVD/GzippedFileReader.h"
 #include "CDVD/IsoFileFormats.h"
+#include "CDVD/XdeltaOverlay.h"
 #include "Config.h"
 #include "Host.h"
 
@@ -64,6 +65,15 @@ int InputIsoFile::ReadSync(u8* dst, uint lsn)
 		return -1;
 	}
 
+	if (m_overlay)
+	{
+		if (const u8* block = m_overlay->GetBlock(lsn))
+		{
+			std::memcpy(dst + m_blockofs, block, m_blocksize);
+			return static_cast<int>(m_blocksize);
+		}
+	}
+
 	return m_reader->ReadSync(dst + m_blockofs, lsn, 1);
 }
 
@@ -84,6 +94,20 @@ void InputIsoFile::BeginRead2(uint lsn)
 		return;
 
 	m_read_lsn = lsn;
+
+	if (m_overlay)
+	{
+		if (const u8* block = m_overlay->GetBlock(lsn))
+		{
+			if (m_read_inprogress)
+			{
+				m_reader->CancelRead();
+				m_read_inprogress = false;
+			}
+			std::memcpy(m_readbuffer, block, m_blocksize);
+			return;
+		}
+	}
 
 	m_reader->BeginRead(m_readbuffer, m_read_lsn, 1);
 	m_read_inprogress = true;
@@ -187,6 +211,7 @@ void InputIsoFile::_init()
 	m_current_lsn = -1;
 	m_read_lsn = -1;
 	m_reader.reset();
+	m_overlay.reset();
 }
 
 bool InputIsoFile::Open(std::string srcfile, Error* error)
@@ -208,6 +233,28 @@ bool InputIsoFile::Open(std::string srcfile, Error* error)
 	}
 
 	m_blocks = m_reader->GetBlockCount();
+
+	if (const std::string patch_path = XdeltaOverlay::FindPatchForImage(m_filename); !patch_path.empty())
+	{
+		if (m_offset != 0 || m_type == ISOTYPE_AUDIO)
+		{
+			Console.Warning("xdelta: Ignoring '%s', patches are only supported on plain disc images.",
+				Path::GetFileName(patch_path).data());
+		}
+		else
+		{
+			Error patch_error;
+			m_overlay = XdeltaOverlay::Load(m_filename, patch_path, *m_reader, m_blocksize, m_blocks, &patch_error);
+			if (!m_overlay)
+			{
+				Error::SetStringView(error, patch_error.GetDescription());
+				Close();
+				return false;
+			}
+
+			m_blocks = m_overlay->GetBlockCount();
+		}
+	}
 
 	Console.WriteLn(Color_StrongBlue, "isoFile open ok: %s", m_filename.c_str());
 
