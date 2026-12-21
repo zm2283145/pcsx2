@@ -304,7 +304,7 @@ void main()
 	vtx = load_vertex(vid >> 2);
 
 	vtx.p.x += ((vid & 1u) != 0u) ? PointSize.x : 0.0f;
-	vtx.p.y += ((vid & 2u) != 0u) ? PointSize.y : 0.0f;
+	vtx.p.y += ((vid & 2u) != 0u) ? PointSize.y : 0.0f; // +Y is down on VK
 
 #elif (VS_EXPAND == VS_EXPAND_LINE) || (VS_EXPAND == VS_EXPAND_LINE_AA1)
 
@@ -1363,7 +1363,7 @@ vec4 tfx(vec4 T, vec4 C)
 	C_out = min(C_out, 255.0f);
 #endif
 
-	return C_out;
+	return floor(C_out);
 }
 
 bool atst(vec4 C)
