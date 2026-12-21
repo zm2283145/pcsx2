@@ -49,10 +49,13 @@ static constexpr u32 HTTP_POLL_INTERVAL = 10;
 
 #if defined(_WIN32)
 #define UPDATE_PLATFORM_STR "Windows"
+#define UPDATE_ASSET_EXTENSION ".7z"
 #elif defined(__linux__)
 #define UPDATE_PLATFORM_STR "Linux"
+#define UPDATE_ASSET_EXTENSION ".AppImage"
 #elif defined(__APPLE__)
 #define UPDATE_PLATFORM_STR "MacOS"
+#define UPDATE_ASSET_EXTENSION ".tar.xz"
 #endif
 
 #ifdef MULTI_ISA_SHARED_COMPILATION
@@ -63,8 +66,13 @@ static constexpr u32 HTTP_POLL_INTERVAL = 10;
 #define UPDATE_ADDITIONAL_TAGS "SSE4"
 #endif
 
-#define LATEST_RELEASE_URL "https://api.pcsx2.net/v1/%1Releases?pageSize=1"
-#define CHANGES_URL "https://api.github.com/repos/PCSX2/pcsx2/compare/%1...%2"
+// This fork publishes its builds as GitHub releases; override UPDATE_REPOSITORY to point at another fork.
+#ifndef UPDATE_REPOSITORY
+#define UPDATE_REPOSITORY "zm2283145/pcsx2"
+#endif
+#define LATEST_RELEASE_URL_STABLE "https://api.github.com/repos/" UPDATE_REPOSITORY "/releases/latest"
+#define LATEST_RELEASE_URL_NIGHTLY "https://api.github.com/repos/" UPDATE_REPOSITORY "/releases?per_page=1"
+#define CHANGES_URL "https://api.github.com/repos/" UPDATE_REPOSITORY "/compare/%1...%2"
 
 // Available release channels.
 static const char* UPDATE_TAGS[] = {"stable", "nightly"};
@@ -217,7 +225,8 @@ void AutoUpdaterDialog::queueUpdateCheck(bool display_message)
 			return;
 		}
 
-		m_http->CreateRequest(QStringLiteral(LATEST_RELEASE_URL).arg(getCurrentUpdateTag()).toStdString(),
+		const bool is_stable = (getCurrentUpdateTag() == QStringLiteral("stable"));
+		m_http->CreateRequest(std::string(is_stable ? LATEST_RELEASE_URL_STABLE : LATEST_RELEASE_URL_NIGHTLY),
 			std::bind(&AutoUpdaterDialog::getLatestReleaseComplete, this, std::placeholders::_1, std::placeholders::_3));
 	}
 	else
@@ -241,132 +250,86 @@ void AutoUpdaterDialog::getLatestReleaseComplete(s32 status_code, std::vector<u8
 	if (status_code == HTTPDownloader::HTTP_STATUS_OK)
 	{
 		QJsonParseError parse_error;
-		QJsonDocument doc(QJsonDocument::fromJson(QByteArray(reinterpret_cast<const char*>(data.data()), data.size()), &parse_error));
+		const QJsonDocument doc(QJsonDocument::fromJson(QByteArray(reinterpret_cast<const char*>(data.data()), data.size()), &parse_error));
+
+		// The stable channel queries /releases/latest (an object), nightly queries /releases?per_page=1 (an array).
+		QJsonObject release_object;
 		if (doc.isObject())
+			release_object = doc.object();
+		else if (doc.isArray() && !doc.array().isEmpty())
+			release_object = doc.array().first().toObject();
+
+		if (!release_object.isEmpty() && release_object.contains(QStringLiteral("tag_name")))
 		{
-			const QJsonObject doc_object(doc.object());
-			const QJsonArray data_array(doc_object["data"].toArray());
-			if (!data_array.isEmpty())
+			QJsonObject best_asset;
+			int best_asset_score = 0;
+
+			// search for usable files
+			for (const QJsonValue& asset_value : release_object["assets"].toArray())
 			{
-				// just take the first one, that's all we requested anyway
-				const QJsonObject data_object(data_array.first().toObject());
-				const QJsonObject assets_object(data_object["assets"].toObject());
-				const QJsonArray platform_array(assets_object[UPDATE_PLATFORM_STR].toArray());
-				if (!platform_array.isEmpty())
-				{
-					QJsonObject best_asset;
-					int best_asset_score = 0;
+				const QJsonObject asset_object(asset_value.toObject());
+				const QString asset_name(asset_object["name"].toString());
 
-					// search for usable files
-					for (const QJsonValue& asset_value : platform_array)
-					{
-						const QJsonObject asset_object(asset_value.toObject());
-						const QJsonArray additional_tags_array(asset_object["additionalTags"].toArray());
-						bool is_symbols = false;
-						bool is_installer = false;
-						bool is_avx2 = false;
-						bool is_sse4 = false;
-						bool is_perfect_match = false;
-						for (const QJsonValue& additional_tag : additional_tags_array)
-						{
-							const QString additional_tag_str(additional_tag.toString());
-							if (additional_tag_str == QStringLiteral("symbols"))
-							{
-								// we're not interested in symbols downloads
-								is_symbols = true;
-								break;
-							}
-							if (additional_tag_str == QStringLiteral("installer"))
-							{
-								// we're not interested in installer download
-								is_installer = true;
-								break;
-							}
-							else if (additional_tag_str == QStringLiteral("SSE4"))
-							{
-								is_sse4 = true;
-							}
-							else if (additional_tag_str == QStringLiteral("AVX2"))
-							{
-								is_avx2 = true;
-							}
+				if (!asset_name.endsWith(QStringLiteral(UPDATE_ASSET_EXTENSION), Qt::CaseInsensitive) ||
+					!asset_name.contains(QStringLiteral(UPDATE_PLATFORM_STR), Qt::CaseInsensitive) ||
+					asset_name.contains(QStringLiteral("symbols"), Qt::CaseInsensitive))
+				{
+					continue;
+				}
+
+				const bool is_avx2 = asset_name.contains(QStringLiteral("AVX2"), Qt::CaseInsensitive);
+				const bool is_sse4 = asset_name.contains(QStringLiteral("SSE4"), Qt::CaseInsensitive);
 #ifdef UPDATE_ADDITIONAL_TAGS
-							if (additional_tag_str == QStringLiteral(UPDATE_ADDITIONAL_TAGS))
-							{
-								// Found the same variant as what's currently running!  But keep checking in case it's symbols.
-								is_perfect_match = true;
-							}
+				// Same variant as what's currently running.
+				const bool is_perfect_match = asset_name.contains(QStringLiteral(UPDATE_ADDITIONAL_TAGS), Qt::CaseInsensitive);
+#else
+				const bool is_perfect_match = false;
 #endif
-						}
-
-						if (is_symbols)
-						{
-							// skip this asset
-							continue;
-						}
-
-						if (is_installer)
-						{
-							// skip this asset
-							continue;
-						}
 #ifdef _M_X86
-						if (is_avx2 && cpuinfo_has_x86_avx2())
-						{
-							// skip this asset
-							continue;
-						}
+				if (is_avx2 && !cpuinfo_has_x86_avx2())
+					continue;
 #endif
 
-						int score;
-						if (is_perfect_match)
-							score = 4; // #1 choice is the one matching this binary
-						else if (is_avx2)
-							score = 3; // Prefer AVX2 over SSE4 (support test was done above)
-						else if (is_sse4)
-							score = 2; // Prefer SSE4 over one with no tags at all
-						else
-							score = 1; // Multi-ISA builds will have no tags, they'll only get picked because they're the only available build
-
-						if (score > best_asset_score)
-						{
-							best_asset = std::move(asset_object);
-							best_asset_score = score;
-						}
-					}
-
-					if (best_asset_score == 0)
-					{
-						reportError("no matching assets found");
-					}
-					else
-					{
-						m_latest_version = data_object["version"].toString();
-						m_latest_version_timestamp = QDateTime::fromString(data_object["publishedAt"].toString(), QStringLiteral("yyyy-MM-ddThh:mm:ss.zzzt"));
-						m_download_url = best_asset["url"].toString();
-						m_download_size = best_asset["size"].toInt();
-						found_update_info = true;
-					}
-				}
+				int score;
+				if (is_perfect_match)
+					score = 4; // #1 choice is the one matching this binary
+				else if (is_avx2)
+					score = 3; // Prefer AVX2 over SSE4 (support test was done above)
+				else if (is_sse4)
+					score = 2; // Prefer SSE4 over one with no tags at all
 				else
+					score = 1; // Multi-ISA builds will have no tags, they'll only get picked because they're the only available build
+
+				if (score > best_asset_score)
 				{
-					reportError("platform not found in assets array");
+					best_asset = asset_object;
+					best_asset_score = score;
 				}
+			}
+
+			if (best_asset_score == 0)
+			{
+				reportError("no matching assets found");
 			}
 			else
 			{
-				reportError("data is not an array");
+				m_latest_version = release_object["tag_name"].toString();
+				m_latest_version_timestamp = QDateTime::fromString(release_object["published_at"].toString(), Qt::ISODate);
+				m_download_url = best_asset["browser_download_url"].toString();
+				m_download_size = best_asset["size"].toInt();
+				found_update_info = true;
 			}
 		}
 		else
 		{
-			reportError("JSON is not an object");
+			reportError("no releases found");
 		}
 	}
 	else
 	{
 		reportError("Failed to download latest release info: %d", status_code);
 	}
+
 
 	if (found_update_info)
 		checkIfUpdateNeeded();

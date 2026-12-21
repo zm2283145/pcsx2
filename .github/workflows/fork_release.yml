@@ -1,0 +1,137 @@
+# Builds this fork (Windows + Linux AppImage) and creates a DRAFT GitHub release with the assets attached.
+# The in-app updater (pcsx2-qt/AutoUpdaterDialog.cpp) reads this repository's releases, so the assets
+# are named the way it expects: pcsx2-<tag>-windows-x64-Qt.7z / pcsx2-<tag>-linux-appimage-x64-Qt.AppImage.
+# Publish the draft from the GitHub Releases page when you are happy with it.
+
+name: 📦 Fork Draft Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag_value:
+        description: 'Release tag (e.g. v2.9.253-fork.1). Leave blank to use <latest upstream tag>-fork.<n>'
+        required: false
+      is_prerelease:
+        description: 'Mark the release as a pre-release (the updater "nightly" channel follows pre-releases too)'
+        required: true
+        default: 'true'
+        type: choice
+        options:
+          - 'true'
+          - 'false'
+
+permissions:
+  contents: write
+
+jobs:
+  create_tag:
+    if: github.repository != 'PCSX2/pcsx2'
+    name: "Create Tag"
+    runs-on: ubuntu-latest
+    outputs:
+      new_tag: ${{ steps.tag.outputs.new_tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Compute and push tag
+        id: tag
+        env:
+          INPUT_TAG: ${{ inputs.tag_value }}
+        run: |
+          set -euo pipefail
+          git fetch --tags --force
+          if [ -n "${INPUT_TAG}" ]; then
+            TAG="${INPUT_TAG}"
+          else
+            BASE=$(git tag --list 'v[0-9]*' | grep -v -- '-fork' | sort -V | tail -1)
+            N=$(git tag --list "${BASE}-fork.*" | wc -l)
+            TAG="${BASE}-fork.$((N + 1))"
+          fi
+          if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
+            echo "Tag ${TAG} already exists, pick another one"
+            exit 1
+          fi
+          git tag "${TAG}" "${GITHUB_SHA}"
+          git push origin "${TAG}"
+          echo "new_tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+  build_windows_deps:
+    if: github.repository != 'PCSX2/pcsx2'
+    name: "Windows Dependencies"
+    uses: ./.github/workflows/windows_deps_build.yml
+
+  build_windows_qt:
+    needs:
+      - create_tag
+      - build_windows_deps
+    name: "Windows"
+    uses: ./.github/workflows/windows_build_qt.yml
+    with:
+      jobName: "Windows Build"
+      artifactPrefixName: "PCSX2-windows-Qt-x64"
+      configuration: CMake
+      buildSystem: cmake
+      cmakeFlags: -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl
+      fetchTags: true
+      stableBuild: ${{ inputs.is_prerelease == 'false' }}
+    secrets: inherit
+
+  build_linux_qt:
+    needs:
+      - create_tag
+    name: "Linux"
+    uses: ./.github/workflows/linux_build_qt.yml
+    with:
+      jobName: "AppImage Build"
+      artifactPrefixName: "PCSX2-linux-Qt-x64-appimage"
+      compiler: clang
+      cmakeflags: ""
+      buildAppImage: true
+      fetchTags: true
+      stableBuild: ${{ inputs.is_prerelease == 'false' }}
+    secrets: inherit
+
+  draft_release:
+    needs:
+      - create_tag
+      - build_windows_qt
+      - build_linux_qt
+    name: "Draft Release"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Prepare Artifact Folder
+        run: mkdir ./ci-artifacts/
+
+      - uses: actions/download-artifact@v8
+        name: Download all Artifacts
+        with:
+          path: ./ci-artifacts/
+
+      # Windows artifacts are zips of the bin folder, the updater wants a 7z of its contents.
+      - name: Prepare Artifacts
+        working-directory: ./ci-artifacts/
+        run: for d in *windows*/; do 7z a "${d}asset.7z" ./$d/*; done
+
+      - name: Name Release Assets
+        env:
+          SCAN_DIR: ${{ github.workspace }}/ci-artifacts
+          OUT_DIR: ${{ github.workspace }}/ci-artifacts/out
+          TAG_VAL: ${{ needs.create_tag.outputs.new_tag }}
+        run: |
+          mkdir -p "${OUT_DIR}"
+          python ./.github/workflows/scripts/releases/rename-release-assets.py
+          ls "${OUT_DIR}"
+
+      - name: Create Draft Release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TAG_VAL: ${{ needs.create_tag.outputs.new_tag }}
+          PRERELEASE: ${{ inputs.is_prerelease }}
+        run: |
+          FLAGS="--draft --generate-notes --title ${TAG_VAL} --verify-tag"
+          if [ "${PRERELEASE}" = "true" ]; then FLAGS="${FLAGS} --prerelease"; fi
+          gh release create "${TAG_VAL}" ${FLAGS} --repo "${GITHUB_REPOSITORY}" ./ci-artifacts/out/*
