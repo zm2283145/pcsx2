@@ -32,7 +32,7 @@ using namespace std::chrono_literals;
 namespace Sessions
 {
 	const std::chrono::duration<std::chrono::steady_clock::rep, std::chrono::steady_clock::period>
-		UDP_Session::MAX_IDLE = 120s; // See RFC 4787 section 4.3
+		UDP_Session::MAX_IDLE = 86400s; // Keep UDP game port alive while hosting lobby
 
 	UDP_Session::UDP_Session(ConnectionKey parKey, IP_Address parAdapterIP)
 		: UDP_BaseSession(parKey, parAdapterIP)
@@ -203,9 +203,9 @@ namespace Sessions
 			 * We ignore the error and resend to allow packet capture (i.e. wireshark) for server resurrection projects
 			 */
 #ifdef _WIN32
-			if (ret == WSAECONNRESET)
+			if (ret == WSAECONNRESET || ret == WSAEHOSTUNREACH || ret == WSAENETUNREACH)
 #elif defined(__POSIX__)
-			if (ret == ECONNREFUSED)
+			if (ret == ECONNREFUSED || ret == EHOSTUNREACH || ret == ENETUNREACH)
 #endif
 			{
 				pxAssert(isBroadcast == false && isMulticast == false);
@@ -229,11 +229,15 @@ namespace Sessions
 #elif defined(__POSIX__)
 						errno);
 #endif
+					if (isFixedPort)
+						return true;
 					return false;
 				}
 			}
 			else
 			{
+				if (isFixedPort)
+					return true;
 				RaiseEventConnectionClosed();
 				return false;
 			}

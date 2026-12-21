@@ -578,7 +578,7 @@ std::vector<IP_Address> AdapterUtils::GetDNS(const Adapter* adapter)
 	servers.close();
 
 	const IP_Address systemdDNS{{{127, 0, 0, 53}}};
-	for (size_t i = 1; i < serversLines.size(); i++)
+	for (size_t i = 0; i < serversLines.size(); i++)
 	{
 		const std::string line = serversLines[i];
 		if (line.rfind("nameserver", 0) == 0)
@@ -586,14 +586,16 @@ std::vector<IP_Address> AdapterUtils::GetDNS(const Adapter* adapter)
 			std::vector<std::string_view> split = StringUtil::SplitString(line, '\t', true);
 			if (split.size() == 1)
 				split = StringUtil::SplitString(line, ' ', true);
+			if (split.size() < 2)
+				continue;
 			const std::string dns{split[1]};
 
 			IP_Address address;
 			if (inet_pton(AF_INET, dns.c_str(), &address) != 1)
 				continue;
 
-			if (address == systemdDNS)
-				Console.Error("DEV9: systemd-resolved DNS server is not supported");
+			if (address == systemdDNS || address.bytes[0] == 127)
+				address = {{{192, 0, 2, 1}}};
 
 			collection.push_back(address);
 		}

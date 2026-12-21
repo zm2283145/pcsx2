@@ -129,7 +129,14 @@ namespace Sessions::UDP_Common
 			else
 				Console.Error("DEV9: UDP: Socket error: %d", ret);
 
-			// All socket errors assumed fatal.
+#ifdef _WIN32
+			if (ret == WSAECONNRESET || ret == WSAEHOSTUNREACH || ret == WSAENETUNREACH || ret == WSAEWOULDBLOCK || ret == 0)
+				return {std::nullopt, true};
+#elif defined(__POSIX__)
+			if (ret == ECONNREFUSED || ret == EHOSTUNREACH || ret == ENETUNREACH || ret == EAGAIN || ret == EWOULDBLOCK || ret == EINTR || ret == 0)
+				return {std::nullopt, true};
+#endif
+			// All other socket errors assumed fatal.
 			return {std::nullopt, false};
 		}
 		else if (FD_ISSET(client, &sReady))
@@ -148,14 +155,15 @@ namespace Sessions::UDP_Common
 #endif
 			if (ret != SOCKET_ERROR)
 			{
-				buffer = std::make_unique<u8[]>(available);
+				const unsigned long bufSize = available > 2048 ? available : 2048;
+				buffer = std::make_unique<u8[]>(bufSize);
 
 #ifdef _WIN32
 				int fromlen = sizeof(endpoint);
 #elif defined(__POSIX__)
 				socklen_t fromlen = sizeof(endpoint);
 #endif
-				ret = recvfrom(client, reinterpret_cast<char*>(buffer.get()), available, 0, reinterpret_cast<sockaddr*>(&endpoint), &fromlen);
+				ret = recvfrom(client, reinterpret_cast<char*>(buffer.get()), bufSize, 0, reinterpret_cast<sockaddr*>(&endpoint), &fromlen);
 			}
 
 			if (ret == SOCKET_ERROR)
@@ -173,9 +181,9 @@ namespace Sessions::UDP_Common
 				 */
 				return {std::nullopt,
 #ifdef _WIN32
-					ret == WSAECONNRESET};
+					ret == WSAECONNRESET || ret == WSAEHOSTUNREACH || ret == WSAENETUNREACH || ret == WSAEWOULDBLOCK};
 #elif defined(__POSIX__)
-					ret == ECONNREFUSED};
+					ret == ECONNREFUSED || ret == EHOSTUNREACH || ret == ENETUNREACH || ret == EAGAIN || ret == EWOULDBLOCK || ret == EINTR};
 #endif
 			}
 

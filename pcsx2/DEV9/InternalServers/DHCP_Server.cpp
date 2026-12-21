@@ -176,6 +176,10 @@ namespace InternalServers
 			dns1 = dns2;
 			dns2 = {};
 		}
+		if (autoDNS1 && (dns1.integer == 0 || dns1.bytes[0] == 127))
+			dns1 = {{{192, 0, 2, 1}}};
+		if (autoDNS2 && dns2.bytes[0] == 127)
+			dns2 = {};
 	}
 
 	void DHCP_Server::AutoBroadcast(IP_Address parPS2IP, IP_Address parNetmask)

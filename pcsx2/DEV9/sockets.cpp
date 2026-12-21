@@ -124,13 +124,14 @@ SocketAdapter::SocketAdapter()
 		}
 
 		std::optional<IP_Address> adIP = AdapterUtils::GetAdapterIP(&adapter);
-		if (adIP.has_value())
-			adapterIP = adIP.value();
-		else
+		if (!adIP.has_value())
 		{
 			Console.Error("DEV9: Socket: Failed To Get Adapter IP");
 			return;
 		}
+		// Keep adapterIP unbound (0.0.0.0) so sockets can route to both public internet servers
+		// and split-tunnel VPN/LAN peers simultaneously while advertising the selected adapter's IP via DHCP.
+		adapterIP = {};
 	}
 	else
 	{
@@ -147,14 +148,39 @@ SocketAdapter::SocketAdapter()
 	//For DHCP, we need to override some settings
 	//DNS settings as per direct adapters
 
-	const IP_Address ps2IP{{{internalIP.bytes[0], internalIP.bytes[1], internalIP.bytes[2], 100}}};
-	const IP_Address subnet{{{255, 255, 255, 0}}};
-	const IP_Address gateway = internalIP;
+	IP_Address dhcpIP{{{internalIP.bytes[0], internalIP.bytes[1], internalIP.bytes[2], 100}}};
+	IP_Address subnet{{{255, 255, 255, 0}}};
+	IP_Address gateway = internalIP;
 
-	InitInternalServer(&adapter, true, ps2IP, subnet, gateway);
+	const std::optional<IP_Address> hostIP = AdapterUtils::GetAdapterIP(&adapter);
+	if (hostIP.has_value() && hostIP->integer != 0 && hostIP.value() != internalIP)
+	{
+		dhcpIP = hostIP.value();
+#if defined(__POSIX__)
+		if (adapter.ifa_netmask != nullptr && AdapterUtils::ReadAddressFamily(adapter.ifa_netmask) == AF_INET)
+		{
+			const sockaddr_in* maskAddr = reinterpret_cast<const sockaddr_in*>(adapter.ifa_netmask);
+			if (maskAddr->sin_addr.s_addr != 0 && maskAddr->sin_addr.s_addr != 0xFFFFFFFFU)
+				subnet = std::bit_cast<IP_Address>(maskAddr->sin_addr);
+		}
+#endif
+		const std::vector<IP_Address> gateways = AdapterUtils::GetGateways(&adapter);
+		if (!gateways.empty() && gateways[0].integer != 0 && gateways[0] != dhcpIP &&
+			(gateways[0].integer & subnet.integer) == (dhcpIP.integer & subnet.integer))
+			gateway = gateways[0];
+		else
+			gateway = {{{dhcpIP.bytes[0], dhcpIP.bytes[1], dhcpIP.bytes[2], static_cast<u8>(dhcpIP.bytes[3] == 1 ? 2 : 1)}}};
+
+		Console.WriteLn("DEV9: Socket: Advertising real LAN IP %u.%u.%u.%u (mask %u.%u.%u.%u, gw %u.%u.%u.%u) to PS2 DHCP",
+			dhcpIP.bytes[0], dhcpIP.bytes[1], dhcpIP.bytes[2], dhcpIP.bytes[3],
+			subnet.bytes[0], subnet.bytes[1], subnet.bytes[2], subnet.bytes[3],
+			gateway.bytes[0], gateway.bytes[1], gateway.bytes[2], gateway.bytes[3]);
+	}
+
+	InitInternalServer(&adapter, true, dhcpIP, subnet, gateway);
 
 	std::optional<MAC_Address> adMAC = AdapterUtils::GetAdapterMAC(&adapter);
-	if (adMAC.has_value())
+	if (adMAC.has_value() && (adMAC->bytes[0] | adMAC->bytes[1] | adMAC->bytes[2] | adMAC->bytes[3] | adMAC->bytes[4] | adMAC->bytes[5]) != 0)
 	{
 		MAC_Address hostMAC = adMAC.value();
 		MAC_Address newMAC = ps2MAC;
@@ -163,6 +189,14 @@ SocketAdapter::SocketAdapter()
 		newMAC.bytes[5] = hostMAC.bytes[4];
 		newMAC.bytes[4] = hostMAC.bytes[5];
 
+		SetMACAddress(&newMAC);
+	}
+	else if (dhcpIP.integer != 0)
+	{
+		// Point-to-point VPN interfaces (tun/wg/tailscale) have no L2 MAC; derive unique bytes from IPv4
+		MAC_Address newMAC = ps2MAC;
+		newMAC.bytes[4] = dhcpIP.bytes[2];
+		newMAC.bytes[5] = dhcpIP.bytes[3];
 		SetMACAddress(&newMAC);
 	}
 	else
@@ -360,16 +394,37 @@ void SocketAdapter::reloadSettings()
 	else
 		foundAdapter = AdapterUtils::GetAdapterAuto(&adapter, &buffer);
 
-	const IP_Address ps2IP = {{{internalIP.bytes[0], internalIP.bytes[1], internalIP.bytes[2], 100}}};
-	const IP_Address subnet{{{255, 255, 255, 0}}};
-	const IP_Address gateway = internalIP;
+	IP_Address dhcpIP = {{{internalIP.bytes[0], internalIP.bytes[1], internalIP.bytes[2], 100}}};
+	IP_Address subnet{{{255, 255, 255, 0}}};
+	IP_Address gateway = internalIP;
 
 	if (foundAdapter)
-		ReloadInternalServer(&adapter, true, ps2IP, subnet, gateway);
+	{
+		const std::optional<IP_Address> hostIP = AdapterUtils::GetAdapterIP(&adapter);
+		if (hostIP.has_value() && hostIP->integer != 0 && hostIP.value() != internalIP)
+		{
+			dhcpIP = hostIP.value();
+#if defined(__POSIX__)
+			if (adapter.ifa_netmask != nullptr && AdapterUtils::ReadAddressFamily(adapter.ifa_netmask) == AF_INET)
+			{
+				const sockaddr_in* maskAddr = reinterpret_cast<const sockaddr_in*>(adapter.ifa_netmask);
+				if (maskAddr->sin_addr.s_addr != 0 && maskAddr->sin_addr.s_addr != 0xFFFFFFFFU)
+					subnet = std::bit_cast<IP_Address>(maskAddr->sin_addr);
+			}
+#endif
+			const std::vector<IP_Address> gateways = AdapterUtils::GetGateways(&adapter);
+			if (!gateways.empty() && gateways[0].integer != 0 && gateways[0] != dhcpIP &&
+				(gateways[0].integer & subnet.integer) == (dhcpIP.integer & subnet.integer))
+				gateway = gateways[0];
+			else
+				gateway = {{{dhcpIP.bytes[0], dhcpIP.bytes[1], dhcpIP.bytes[2], static_cast<u8>(dhcpIP.bytes[3] == 1 ? 2 : 1)}}};
+		}
+		ReloadInternalServer(&adapter, true, dhcpIP, subnet, gateway);
+	}
 	else
 	{
 		pxAssert(false);
-		ReloadInternalServer(nullptr, true, ps2IP, subnet, gateway);
+		ReloadInternalServer(nullptr, true, dhcpIP, subnet, gateway);
 	}
 }
 

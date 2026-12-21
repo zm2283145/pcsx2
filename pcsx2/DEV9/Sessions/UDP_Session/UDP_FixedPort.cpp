@@ -119,7 +119,7 @@ namespace Sessions
 						return ret;
 				}
 			}
-			Console.Error("DEV9: UDP: Unexpected packet, dropping");
+			return ret;
 		}
 		return std::nullopt;
 	}
