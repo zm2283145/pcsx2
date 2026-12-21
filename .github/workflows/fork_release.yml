@@ -126,12 +126,35 @@ jobs:
           python ./.github/workflows/scripts/releases/rename-release-assets.py
           ls "${OUT_DIR}"
 
+      - name: Build Release Notes
+        env:
+          TAG_VAL: ${{ needs.create_tag.outputs.new_tag }}
+        run: |
+          set -euo pipefail
+          git fetch --tags --force
+          git remote add upstream https://github.com/PCSX2/pcsx2.git
+          git fetch --no-tags upstream master
+          PREV=$(git tag --list 'v[0-9]*' --sort=-v:refname | grep -vx "${TAG_VAL}" | head -1)
+          UP_HEAD=$(git merge-base HEAD upstream/master)
+          {
+            echo "## Fork changes"
+            echo "- **DEV9 Sockets:** the PS2 now gets the host adapter's real LAN IP, netmask and gateway through DHCP instead of a fixed internal 192.x address, so several instances can play multiplayer on one network. The last two MAC bytes come from the host MAC, or from the IPv4 address when the adapter has none. Loopback and systemd-resolved DNS entries are replaced, and UDP errors are tolerated."
+            echo "- **xdelta live patch:** this fork's live xdelta patching support."
+            echo "- **Updater:** the in-app update check reads releases from this repository (${GITHUB_REPOSITORY})."
+            echo
+            echo "## Upstream PCSX2 changes since ${PREV:-the beginning}"
+            git log --no-merges --format='- %s (%h)' "${PREV:+${PREV}..}${UP_HEAD}" | grep -v -e 'ci skip' -e 'Update Base Translation' || true
+            echo
+            echo "## Fork-only commits"
+            git log --no-merges --format='- %s (%h)' "${UP_HEAD}..${TAG_VAL}" || true
+          } > notes.md
+          wc -l notes.md
       - name: Create Draft Release
         env:
           GITHUB_TOKEN: ${{ github.token }}
           TAG_VAL: ${{ needs.create_tag.outputs.new_tag }}
           PRERELEASE: ${{ inputs.is_prerelease }}
         run: |
-          FLAGS="--draft --generate-notes --title ${TAG_VAL} --verify-tag"
+          FLAGS="--draft --notes-file notes.md --title ${TAG_VAL} --verify-tag"
           if [ "${PRERELEASE}" = "true" ]; then FLAGS="${FLAGS} --prerelease"; fi
           gh release create "${TAG_VAL}" ${FLAGS} --repo "${GITHUB_REPOSITORY}" ./ci-artifacts/out/*
