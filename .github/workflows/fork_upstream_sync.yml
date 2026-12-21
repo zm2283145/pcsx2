@@ -1,0 +1,182 @@
+# Daily: merges PCSX2/pcsx2 master into this fork's main branch on a staging branch, waits for the
+# normal Windows/Linux build workflows to pass on it, then fast-merges it into the fork branch.
+#
+# Conflict policy:
+#   * Conflicts only in PROTECTED_PATHS (our xdelta/sockets/updater changes): our side is kept.
+#   * Conflicts anywhere else: nothing is merged, an issue is opened/updated describing the files.
+#   * After merging, FIX_MARKERS must still be present, otherwise nothing is merged.
+#
+# Required secret: SYNC_TOKEN (a PAT with repo + workflow scope). Pushes made with the default
+# GITHUB_TOKEN do not trigger the build workflows, so without it the build gate can never run;
+# the workflow then stops after pushing the staging branch and opens an issue instead of merging.
+
+name: 🔄 Sync Upstream PCSX2
+
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+  actions: read
+
+concurrency:
+  group: fork-upstream-sync
+  cancel-in-progress: false
+
+env:
+  UPSTREAM_REPO: PCSX2/pcsx2
+  UPSTREAM_BRANCH: master
+  FORK_BRANCH: xdelta-live-patch
+  STAGING_BRANCH: upstream-sync
+  PROTECTED_PATHS: >-
+    pcsx2/DEV9/sockets.cpp
+    pcsx2/DEV9/sockets/AdapterUtils.cpp
+    pcsx2/DEV9/sockets/DHCP_Server.cpp
+    pcsx2/DEV9/sockets/UDP_Common.cpp
+    pcsx2/DEV9/sockets/UDP_FixedPort.cpp
+    pcsx2/DEV9/sockets/UDP_Session.cpp
+    pcsx2-qt/AutoUpdaterDialog.cpp
+    .github/workflows/fork_release.yml
+    .github/workflows/fork_upstream_sync.yml
+  # file:fixed string that must still exist after the merge
+  FIX_MARKERS: >-
+    pcsx2-qt/AutoUpdaterDialog.cpp:UPDATE_REPOSITORY
+
+jobs:
+  sync:
+    if: github.repository != 'PCSX2/pcsx2'
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      GH_TOKEN: ${{ secrets.SYNC_TOKEN || secrets.GITHUB_TOKEN }}
+      HAVE_PAT: ${{ secrets.SYNC_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.FORK_BRANCH }}
+          fetch-depth: 0
+          token: ${{ secrets.SYNC_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - name: Merge upstream into staging branch
+        id: merge
+        run: |
+          set -uo pipefail
+          git config user.name "fork-sync-bot"
+          git config user.email "fork-sync-bot@users.noreply.github.com"
+          git remote add upstream "https://github.com/${UPSTREAM_REPO}.git"
+          git fetch --no-tags upstream "${UPSTREAM_BRANCH}"
+          git fetch --tags upstream || true
+
+          if git merge-base --is-ancestor "upstream/${UPSTREAM_BRANCH}" HEAD; then
+            echo "Already up to date"
+            echo "result=uptodate" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          git checkout -B "${STAGING_BRANCH}"
+          if ! git merge --no-ff -m "Merge ${UPSTREAM_REPO}@${UPSTREAM_BRANCH} into ${FORK_BRANCH}" "upstream/${UPSTREAM_BRANCH}"; then
+            conflicts=$(git diff --name-only --diff-filter=U)
+            unresolved=""
+            for f in ${conflicts}; do
+              if echo " ${PROTECTED_PATHS} " | grep -qF " ${f} "; then
+                git checkout --ours -- "${f}" && git add -- "${f}"
+              else
+                unresolved="${unresolved}${f}"$'\n'
+              fi
+            done
+            if [ -n "${unresolved}" ]; then
+              git merge --abort
+              {
+                echo "result=conflict"
+                echo "files<<EOF"
+                printf '%s' "${unresolved}"
+                echo "EOF"
+              } >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            git commit --no-edit
+          fi
+
+          for m in ${FIX_MARKERS}; do
+            f="${m%%:*}"; s="${m#*:}"
+            if ! grep -qF -- "${s}" "${f}"; then
+              echo "Fix marker '${s}' missing from ${f} after merge"
+              echo "result=lostfix" >> "$GITHUB_OUTPUT"
+              echo "files=${f} (marker ${s})" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+
+          git push --force origin "${STAGING_BRANCH}"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "result=merged" >> "$GITHUB_OUTPUT"
+
+      - name: Report problem
+        if: steps.merge.outputs.result == 'conflict' || steps.merge.outputs.result == 'lostfix'
+        run: |
+          title="Upstream sync needs manual resolution"
+          body="Merging ${UPSTREAM_REPO}@${UPSTREAM_BRANCH} into ${FORK_BRANCH} failed (${{ steps.merge.outputs.result }}).
+
+          Files:
+          \`\`\`
+          ${{ steps.merge.outputs.files }}
+          \`\`\`
+          Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          existing=$(gh issue list --state open --search "\"${title}\" in:title" --json number -q '.[0].number')
+          if [ -n "${existing}" ]; then
+            gh issue comment "${existing}" --body "${body}"
+          else
+            gh issue create --title "${title}" --body "${body}"
+          fi
+          exit 1
+
+      - name: Wait for build workflows on the staging commit
+        if: steps.merge.outputs.result == 'merged'
+        id: gate
+        run: |
+          set -uo pipefail
+          if [ "${HAVE_PAT}" != "true" ]; then
+            echo "gate=nopat" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          sha="${{ steps.merge.outputs.sha }}"
+          deadline=$((SECONDS + 16200))
+          sleep 90
+          while [ ${SECONDS} -lt ${deadline} ]; do
+            runs=$(gh run list --commit "${sha}" --event push --json name,status,conclusion --limit 50)
+            total=$(echo "${runs}" | jq 'length')
+            pending=$(echo "${runs}" | jq '[.[] | select(.status != "completed")] | length')
+            failed=$(echo "${runs}" | jq '[.[] | select(.status == "completed" and (.conclusion != "success" and .conclusion != "skipped"))] | length')
+            echo "runs=${total} pending=${pending} failed=${failed}"
+            if [ "${failed}" -gt 0 ]; then echo "gate=failed" >> "$GITHUB_OUTPUT"; exit 0; fi
+            if [ "${total}" -gt 0 ] && [ "${pending}" -eq 0 ]; then echo "gate=passed" >> "$GITHUB_OUTPUT"; exit 0; fi
+            sleep 120
+          done
+          echo "gate=timeout" >> "$GITHUB_OUTPUT"
+
+      - name: Fast-forward fork branch
+        if: steps.gate.outputs.gate == 'passed'
+        run: |
+          git fetch origin "${FORK_BRANCH}" "${STAGING_BRANCH}"
+          # Fork branch must not have moved, otherwise leave it for the next run.
+          git merge-base --is-ancestor "origin/${FORK_BRANCH}" "origin/${STAGING_BRANCH}"
+          git push origin "origin/${STAGING_BRANCH}:${FORK_BRANCH}"
+          git push origin --delete "${STAGING_BRANCH}" || true
+
+      - name: Report gate result
+        if: steps.merge.outputs.result == 'merged' && steps.gate.outputs.gate != 'passed'
+        run: |
+          title="Upstream sync staged but not merged"
+          body="Branch \`${STAGING_BRANCH}\` holds the merge of ${UPSTREAM_REPO}@${UPSTREAM_BRANCH}. Gate result: ${{ steps.gate.outputs.gate }}.
+          (nopat = SYNC_TOKEN secret missing, failed = a build failed, timeout = builds did not finish.)
+          Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          existing=$(gh issue list --state open --search "\"${title}\" in:title" --json number -q '.[0].number')
+          if [ -n "${existing}" ]; then
+            gh issue comment "${existing}" --body "${body}"
+          else
+            gh issue create --title "${title}" --body "${body}"
+          fi
+          exit 1
