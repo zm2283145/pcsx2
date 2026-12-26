@@ -2152,65 +2152,6 @@ bool GSRendererHW::NeedsBlending()
 	return PRIM->ABE && !FBMASK_skip;
 }
 
-bool GSRendererHW::IsSpriteDirectCopy()
-{
-	if (m_vt.m_primclass != GS_SPRITE_CLASS || m_prim_overlap == PRIM_OVERLAP_YES)
-		return false;
-
-	GSVertex* v = &m_vertex->buff[0];
-	GSIndexBuff& idx_buff = *m_index;
-	const GSVector2i ofxy = GSVector2i(m_context->XYOFFSET.OFX, m_context->XYOFFSET.OFY);
-
-	if (PRIM->FST)
-	{
-		for (u32 i = 0; i < idx_buff.tail; i += 2)
-		{
-			const u32 index_first = idx_buff.buff[i];
-			const u32 index_last = idx_buff.buff[i + 1];
-
-			// if the draw is ahead of the read, it's going to be a problem.
-			if ((static_cast<int>(v[index_first].U >> 4) - (static_cast<int>(v[index_first].XYZ.X) - ofxy.x) / 16) < 0)
-				return false;
-			if ((static_cast<int>(v[index_last].U >> 4) - (static_cast<int>(v[index_last].XYZ.X) - ofxy.x) / 16) < 0)
-				return false;
-			if ((static_cast<int>(v[index_first].V >> 4) - (static_cast<int>(v[index_first].XYZ.Y) - ofxy.y) / 16) < 0)
-				return false;
-			if ((static_cast<int>(v[index_last].V >> 4) - (static_cast<int>(v[index_last].XYZ.Y) - ofxy.y) / 16) < 0)
-				return false;
-		}
-	}
-	else
-	{
-		for (u32 i = 0; i < idx_buff.tail; i += 2)
-		{
-			const u32 index_first = idx_buff.buff[i];
-			const u32 index_last = idx_buff.buff[i + 1];
-
-			const int first_u = static_cast<int>((v[index_first].ST.S / v[index_last].RGBAQ.Q) * (1 << m_cached_ctx.TEX0.TW));
-
-			if ((first_u - (static_cast<int>(v[index_first].XYZ.X) - ofxy.x) / 16) < 0)
-				return false;
-
-			const int second_u = static_cast<int>((v[index_last].ST.S / v[index_last].RGBAQ.Q) * (1 << m_cached_ctx.TEX0.TW));
-
-			if ((second_u - (static_cast<int>(v[index_last].XYZ.X) - ofxy.x) / 16) < 0)
-				return false;
-
-			const int first_v = static_cast<int>((v[index_first].ST.T / v[index_last].RGBAQ.Q) * (1 << m_cached_ctx.TEX0.TH));
-
-			if ((first_v - (static_cast<int>(v[index_first].XYZ.Y) - ofxy.y) / 16) < 0)
-				return false;
-
-			const int second_v = static_cast<int>((v[index_last].ST.T / v[index_last].RGBAQ.Q) * (1 << m_cached_ctx.TEX0.TH));
-
-			if ((second_v - (static_cast<int>(v[index_last].XYZ.Y) - ofxy.y) / 16) < 0)
-				return false;
-		}
-	}
-
-	return true;
-}
-
 bool GSRendererHW::IsRTWritten()
 {
 	const GIFRegTEST TEST = m_cached_ctx.TEST;
@@ -7252,7 +7193,7 @@ void GSRendererHW::EmulateBlending(int rt_alpha_min, int rt_alpha_max, DATEOptio
 		((m_conf.ps.dst_fmt != GSLocalMemory::PSM_FMT_16) || ((blend_ad || alpha_eq_less_one || alpha_eq_one) && blend.op != GSDevice::OP_ADD));
 
 	// Clear color blending setup. Depending on the alpha, format, formula we can fully hw emulate it.
-	const bool blend_hw1 = !!(blend_flag & (BLEND_HW1) && (alpha_eq_less_one || (!blend_ad && m_conf.ps.dst_fmt != GSLocalMemory::PSM_FMT_16) || alpha_c1_high_no_rta_correct));
+	const bool blend_hw1 = !!(blend_flag & (BLEND_HW1) && !(blend_ad && alpha_c1_high_no_rta_correct) && m_conf.ps.dst_fmt != GSLocalMemory::PSM_FMT_16);
 	const bool blend_hw2 = !!(blend_flag & (BLEND_HW2) && (alpha_eq_less_one || m_conf.ps.dst_fmt != GSLocalMemory::PSM_FMT_16));
 	const bool blend_hw1_hw2 = blend_hw1 || blend_hw2;
 
@@ -8689,7 +8630,7 @@ __ri void GSRendererHW::HandleTextureHazards(const GSTextureCache::Target* rt, c
 			{
 				const GSVector4i src_box_rect = tmm.coverage;
 				const GSVector4i src_rect = src_box_rect + source_region.GetRect(rt->GetUnscaledSize().x, rt->GetUnscaledSize().y).xyxy();
-				const bool can_read_direct = m_r.rintersect(src_rect).rempty() ? true : IsSpriteDirectCopy();
+				const bool can_read_direct = m_r.rintersect(src_rect).rempty();
 
 				// If the two don't overlap, there's no need to copy.
 				if (can_read_direct)
@@ -8736,7 +8677,7 @@ __ri void GSRendererHW::HandleTextureHazards(const GSTextureCache::Target* rt, c
 			{
 				const GSVector4i src_box_rect = tmm.coverage;
 				const GSVector4i src_rect = src_box_rect + source_region.GetRect(ds->GetUnscaledSize().x, ds->GetUnscaledSize().y).xyxy();
-				const bool can_read_direct = m_r.rintersect(src_rect).rempty() ? true : IsSpriteDirectCopy();
+				const bool can_read_direct = m_r.rintersect(src_rect).rempty();
 
 				// If the two don't overlap, there's no need to copy.
 				if (can_read_direct)
@@ -9078,7 +9019,7 @@ bool GSRendererHW::CanUseTexIsFB(const GSTextureCache::Target* rt, const GSTextu
 	const bool is_quads = (m_vt.m_primclass == GS_SPRITE_CLASS || m_prim_overlap == PRIM_OVERLAP_NO);
 	if (is_quads)
 	{
-		// No bilinear for tex-is-fb.
+		// No bilinear for tex-is-fb. If read == write, the draw doesn't get bilinar filtered, so we can exclude those too.
 		if (m_vt.IsLinear())
 		{
 			GL_CACHE("HW: Disabling tex-is-fb due to bilinear sampling.");
