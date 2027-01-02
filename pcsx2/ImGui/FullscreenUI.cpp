@@ -845,6 +845,26 @@ ImGuiFullscreen::FileSelectorFilters FullscreenUI::GetImageFileFilters()
 	return {"*.png", "*.jpg", "*.jpeg", "*.bmp"};
 }
 
+static void DisplayStartupError(VMBootResult result, const std::string& message)
+{
+	const std::string title = FSUI_ICONSTR(ICON_FA_TRIANGLE_EXCLAMATION, "Startup Error");
+	if (result == VMBootResult::MissingBIOS)
+	{
+		const auto callback = [](bool confirmed) {
+			if (confirmed)
+				FullscreenUI::ExitFullscreenAndOpenURL(PCSX2_DOCUMENTATION_BIOS_URL);
+		};
+
+		OpenConfirmMessageDialog(title, message, std::move(callback), true,
+			FSUI_ICONSTR(ICON_FA_GLOBE, "Open Setup Guide"),
+			FSUI_ICONSTR(ICON_FA_SQUARE_XMARK, "Close"));
+	}
+	else
+	{
+		OpenInfoMessageDialog(title, message);
+	}
+}
+
 void FullscreenUI::DoVMInitialize(const VMBootParameters& boot_params, bool switch_to_landing_on_failure)
 {
 	auto hardcore_disable_callback = [switch_to_landing_on_failure](
@@ -872,11 +892,12 @@ void FullscreenUI::DoVMInitialize(const VMBootParameters& boot_params, bool swit
 	auto done_callback = [switch_to_landing_on_failure](VMBootResult result, const Error& error) {
 		if (result != VMBootResult::StartupSuccess)
 		{
-			ImGuiFullscreen::OpenInfoMessageDialog(
-				FSUI_ICONSTR(ICON_FA_TRIANGLE_EXCLAMATION, "Startup Error"), error.GetDescription());
+			MTGS::RunOnGSThread([result, error, switch_to_landing_on_failure]() {
+				if (switch_to_landing_on_failure)
+					SwitchToLanding();
 
-			if (switch_to_landing_on_failure)
-				MTGS::RunOnGSThread(SwitchToLanding);
+				DisplayStartupError(result, error.GetDescription());
+			});
 
 			return;
 		}
@@ -3674,9 +3695,8 @@ void FullscreenUI::DrawAboutWindow()
 		if (ActiveButton(FSUI_ICONSTR(ICON_FA_GLOBE, "Website"), false))
 			ExitFullscreenAndOpenURL(PCSX2_WEBSITE_URL);
 
-		if (ActiveButton(FSUI_ICONSTR(ICON_FA_PERSON_BOOTH, "Support Forums"), false))
+		if (ActiveButton(FSUI_ICONSTR(ICON_FA_PERSON_BOOTH, "Forum Archive"), false))
 			ExitFullscreenAndOpenURL(PCSX2_FORUMS_URL);
-
 		if (ActiveButton(FSUI_ICONSTR(ICON_FA_BUG, "GitHub Repository"), false))
 			ExitFullscreenAndOpenURL(PCSX2_GITHUB_URL);
 
@@ -4354,6 +4374,8 @@ TRANSLATE_NOOP("FullscreenUI", "Refresh List");
 TRANSLATE_NOOP("FullscreenUI", "Change View");
 TRANSLATE_NOOP("FullscreenUI", "Launch Options");
 TRANSLATE_NOOP("FullscreenUI", "Startup Error");
+TRANSLATE_NOOP("FullscreenUI", "Open Setup Guide");
+TRANSLATE_NOOP("FullscreenUI", "Close");
 TRANSLATE_NOOP("FullscreenUI", "Select Disc Image");
 TRANSLATE_NOOP("FullscreenUI", "Select Disc Drive");
 TRANSLATE_NOOP("FullscreenUI", "WARNING: Memory Card Busy");
@@ -4400,10 +4422,9 @@ TRANSLATE_NOOP("FullscreenUI", "Show Custom Settings Icons");
 TRANSLATE_NOOP("FullscreenUI", "Scan For New Games");
 TRANSLATE_NOOP("FullscreenUI", "Rescan All Games");
 TRANSLATE_NOOP("FullscreenUI", "Website");
-TRANSLATE_NOOP("FullscreenUI", "Support Forums");
+TRANSLATE_NOOP("FullscreenUI", "Forum Archive");
 TRANSLATE_NOOP("FullscreenUI", "GitHub Repository");
 TRANSLATE_NOOP("FullscreenUI", "License");
-TRANSLATE_NOOP("FullscreenUI", "Close");
 TRANSLATE_NOOP("FullscreenUI", "Use Title File Names");
 TRANSLATE_NOOP("FullscreenUI", "Stop");
 TRANSLATE_NOOP("FullscreenUI", "Start");

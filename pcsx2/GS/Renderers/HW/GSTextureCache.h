@@ -286,6 +286,7 @@ public:
 
 		/// Resizes target texture, DOES NOT RESCALE.
 		bool ResizeTexture(int new_unscaled_width, int new_unscaled_height, bool recycle_old = true, bool require_new_rect = false, GSVector4i new_rect = GSVector4i::zero(), bool keep_old = false);
+		bool RescaleTarget(float new_scale, const GSVector2i& new_unscaled_size, const bool use_bilinear = false);
 
 	private:
 		void UpdateTextureDebugName();
@@ -548,6 +549,8 @@ public:
 		const GSVector4i draw_rc = GSVector4i::zero(), GSTextureCache::Source* src = nullptr);
 
 	Target* LookupDisplayTarget(GIFRegTEX0 TEX0, const GSVector2i& size, float scale, bool is_feedback);
+	// Creates temporary output texture for PS1 modes weird PS-GPU24 format.
+	GSTexture* CreateGPU24Output(GIFRegTEX0 TEX0, const GSVector2i& size, float scale);
 
 	Target* LookupDrawTarget(GIFRegTEX0 TEX0, const GSVector2i& size, float scale, int type, bool used = true, u32 fbmask = 0,
 		bool preload = GSConfig.PreloadFrameWithGSData, bool preserve_rgb = true, bool preserve_alpha = true,

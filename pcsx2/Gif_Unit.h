@@ -214,7 +214,6 @@ struct Gif_Path_MTVU
 
 struct Gif_Path
 {
-	std::atomic<int> readAmount; // Amount of data MTGS still needs to read
 	u8* buffer;                  // Path packet buffer
 	u32 buffSize;                // Full size of buffer
 	u32 buffLimit;               // Cut off limit to wrap around
@@ -227,6 +226,10 @@ struct Gif_Path
 	GIF_PATH_STATE state;        // Path State
 	Gif_Path_MTVU mtvu;          // Must be last for saved states
 
+	// Data after here not saved to state, used only for the GS thread to track the data in the buffer.
+	alignas(__cachelinesize) std::atomic<int> readAmount; // Amount of data MTGS still needs to read
+	u8* gsBuffer = nullptr;                               // Copy of the buffer pointer for the GS thread
+
 	Gif_Path() { Reset(); }
 	~Gif_Path() { _aligned_free(buffer); }
 
@@ -236,6 +239,7 @@ struct Gif_Path
 		buffSize = _buffSize;
 		buffLimit = _buffSize - _buffSafeZone;
 		buffer = (u8*)_aligned_malloc(buffSize, 16);
+		gsBuffer = buffer;
 		Reset();
 	}
 
@@ -265,7 +269,7 @@ struct Gif_Path
 	bool isMTVU() const { return !idx && THREAD_VU1; }
 	s32 getReadAmount() { return readAmount.load(std::memory_order_acquire) + gsPack.readAmount; }
 	bool hasDataRemaining() const { return curOffset < curSize; }
-	bool isDone() const { return isMTVU() ? !mtvu.fakePackets : (!hasDataRemaining() && (state == GIF_PATH_IDLE || state == GIF_PATH_WAIT)); }
+	bool isDone() const { return isMTVU() ? !mtvu.fakePackets : (!hasDataRemaining() && (state == GIF_PATH_IDLE/* || state == GIF_PATH_WAIT*/)); }
 
 	// Waits on the MTGS to process gs packets
 	void mtgsReadWait()
@@ -438,7 +442,7 @@ struct Gif_Path
 						//Including breaking packets early (Rewind DMA to pick up where left off)
 						//but only do this when the path is masked, else we're pointlessly slowing things down.
 						dmaRewind = curSize - curOffset;
-						curSize = curOffset;
+						curSize -= dmaRewind;
 					}
 				}
 				else

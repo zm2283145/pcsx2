@@ -1820,22 +1820,21 @@ GSTextureCache::Source* GSTextureCache::LookupSource(const bool is_color, const 
 				         (GSLocalMemory::m_psm[color_psm].bpp >= 16 || (/*possible_shuffle &&*/ GSLocalMemory::m_psm[color_psm].bpp == 8 && GSLocalMemory::m_psm[t->m_TEX0.PSM].bpp >= 16)) && // Channel shuffles or non indexed lookups.
 				         t->m_age <= 1 && (!found_t || t->m_last_draw > dst->m_last_draw) /*&& CanTranslate(bp, bw, psm, block_boundary_rect, t->m_TEX0.TBP0, t->m_TEX0.PSM, t->m_TEX0.TBW)*/)
 				{
-					if (GSConfig.UserHacks_TargetPageRearranging && GSLocalMemory::m_psm[color_psm].bpp != 8)
-						t->RearrangeTarget(bw);
-
 					const u32 end_block = GSLocalMemory::GetEndBlockAddress(bp, TEX0.TBW, TEX0.PSM, r);
 					const u32 adj_bp = (end_block < t->m_TEX0.TBP0 && t->UnwrappedEndBlock() > GS_MAX_BLOCKS) ? (bp + GS_MAX_BLOCKS) : bp;
-					
-					u32 horz_page_offset = ((adj_bp - t->m_TEX0.TBP0) >> 5) % std::max(1U, t->m_TEX0.TBW);
-					if (GSConfig.UserHacks_TargetPageRearranging && GSLocalMemory::m_psm[color_psm].bpp != 8 && (((horz_page_offset * 64) + r.width()) > (t->m_TEX0.TBW * 64) || (r.w / psm_s.pgs.y) > 1))
+					const GSVector2i& page_size = GSLocalMemory::m_psm[t->m_TEX0.PSM].pgs;
+
+					if (GSConfig.UserHacks_TargetPageRearranging && GSLocalMemory::m_psm[color_psm].bpp != 8 &&
+						(((r.x & ~(page_size.x - 1)) != ((r.z - 1) & ~(page_size.x - 1))) || ((r.y & ~(page_size.y - 1)) != ((r.w - 1) & ~(page_size.y - 1)))))
 					{
 						InvalidateSourcesFromTarget(t);
 						t->RearrangeTarget(bw);
 					}
 
+					u32 horz_page_offset = ((adj_bp - t->m_TEX0.TBP0) >> 5) % std::max(1U, t->m_TEX0.TBW);
+
 					const u32 rt_tbw = std::max(1U, t->m_TEX0.TBW);
 					horz_page_offset = ((adj_bp - t->m_TEX0.TBP0) >> 5) % rt_tbw;
-					const GSVector2i& page_size = GSLocalMemory::m_psm[t->m_TEX0.PSM].pgs;
 					// when checking if there's page boundary crossing, we need to check from any offset in to the page, not just the raw height, which could be less than a page.
 					const int height_from_offset = block_boundary_rect.w - (block_boundary_rect.y & ~(page_size.y - 1));
 
@@ -3085,44 +3084,49 @@ GSTextureCache::Target* GSTextureCache::ProcessTargetAfterLookup(RescaleHelper& 
 			dst->m_TEX0.TBP0, dst->m_TEX0.TBW, GSUtil::GetPSMName(dst->m_TEX0.PSM));
 	}
 
-	if (dst->m_scale != rescaler.m_scale && (!preserve_scale || (type == RenderTarget && (is_shuffle || !dst->m_downscaled || TEX0.TBW != dst->m_TEX0.TBW))))
+	const bool rt_scale_required = type == RenderTarget && (is_shuffle || !dst->m_downscaled || TEX0.TBW != dst->m_TEX0.TBW);
+	if (dst->m_scale != rescaler.m_scale && (!preserve_scale || rt_scale_required))
 	{
 		rescaler.CalcRescale(dst);
-		GSTexture* tex = g_gs_device->CreateCompatible(dst->m_texture, rescaler.m_new_scaled_size, rescaler.m_clear);
-		if (!tex)
-			return nullptr;
 
-		if (rescaler.m_scale == 1.0f && type == RenderTarget)
+		if (type == DepthStencil)
 		{
-			// When using native HPO, the top-left column/row of pixels are often not drawn. Clamp these away to avoid sampling black,
-			// causing bleeding into the edges of the downsampled texture.
-			const u32 downsample_factor = static_cast<u32>(dst->GetScale());
-			const GSVector2i clamp_min = (GSConfig.UserHacks_HalfPixelOffset != GSHalfPixelOffset::Native) ?
-				GSVector2i(0, 0) :
-				GSVector2i(downsample_factor, downsample_factor);
-
-			const GSVector4 dRect = GSVector4(dst->GetUnscaledRect());
-
-			g_gs_device->FilteredDownsampleTexture(dst->m_texture, tex, downsample_factor, clamp_min, dRect);
+			if (!dst->RescaleTarget(rescaler.m_scale, rescaler.m_new_size))
+				return nullptr;
 		}
 		else
 		{
-			g_gs_device->StretchRectAuto(dst->m_texture, FullSrcRect, tex, rescaler.m_dRect,
-				BilnIf(type == RenderTarget && !preserve_scale));
+			if (rescaler.m_scale == 1.0f)
+			{
+				GSTexture* tex = g_gs_device->CreateCompatible(dst->m_texture, rescaler.m_new_scaled_size, rescaler.m_clear);
+				if (!tex)
+					return nullptr;
+
+				// When using native HPO, the top-left column/row of pixels are often not drawn. Clamp these away to avoid sampling black,
+				// causing bleeding into the edges of the downsampled texture.
+				const u32 downsample_factor = static_cast<u32>(dst->GetScale());
+				const GSVector2i clamp_min = (GSConfig.UserHacks_HalfPixelOffset != GSHalfPixelOffset::Native) ?
+				                                 GSVector2i(0, 0) :
+				                                 GSVector2i(downsample_factor, downsample_factor);
+
+				const GSVector4 dRect = GSVector4(dst->GetUnscaledRect());
+
+				g_gs_device->FilteredDownsampleTexture(dst->m_texture, tex, downsample_factor, clamp_min, dRect);
+
+				m_target_memory_usage = (m_target_memory_usage - dst->m_texture->GetMemUsage()) + tex->GetMemUsage();
+				g_gs_device->Recycle(dst->m_texture);
+
+				dst->m_texture = tex;
+				dst->m_scale = 1;
+				dst->m_unscaled_size = rescaler.m_new_size;
+			}
+			else
+			{
+				if (!dst->RescaleTarget(rescaler.m_scale, rescaler.m_new_size, !preserve_scale))
+					return nullptr;
+			}
 		}
 
-		m_target_memory_usage = (m_target_memory_usage - dst->m_texture->GetMemUsage()) + tex->GetMemUsage();
-
-		// If we're changing resolution scale, just toss the texture, it's not going to get reused.
-		if ((!GSConfig.UserHacks_NativePaletteDraw && !dst->m_downscaled && rescaler.m_scale != 1.0f) ||
-			(dst->m_scale != 1.0f && rescaler.m_scale != 1.0f))
-			delete dst->m_texture;
-		else
-			g_gs_device->Recycle(dst->m_texture);
-
-		dst->m_texture = tex;
-		dst->m_scale = rescaler.m_scale;
-		dst->m_unscaled_size = rescaler.m_new_size;
 		dst->m_downscaled = rescaler.m_scale == 1.0f && g_gs_renderer->GetUpscaleMultiplier() > 1.0f;
 
 		if (src && src->m_target && src->m_from_target == dst && src->m_shared_texture)
@@ -4064,6 +4068,36 @@ bool GSTextureCache::PreloadTarget(GIFRegTEX0 TEX0, const GSVector2i& size, cons
 	}
 
 	return hw_clear.value_or(false);
+}
+
+GSTexture* GSTextureCache::CreateGPU24Output(GIFRegTEX0 TEX0, const GSVector2i& size, float scale)
+{
+	const GSVector4i rect = GSVector4i::loadh(size).ralign<Align_Outside>(GSLocalMemory::m_psm[PSGPU24].bs);
+
+	GSTexture* gpu24_tex = g_gs_device->CreateRenderTarget(ScaleRenderTargetSize(GSVector2i(rect.width(), rect.height()), scale), GSTexture::Format::Color, false);
+
+	if (gpu24_tex)
+	{
+		const int pitch = rect.width() * sizeof(u32);
+		g_gs_renderer->m_mem.ReadTexture(g_gs_renderer->m_mem.GetOffset(TEX0.TBP0, TEX0.TBW, PSGPU24), rect, s_unswizzle_buffer, pitch, GIFRegTEXA{});
+		
+		if (scale != 1.0f)
+		{
+			// If we're upscaled, the output needs to be scaled up for the display (like we do on normal target lookups).
+			GSDevice::RecycledTexture temp_tex(g_gs_device->CreateTexture(rect.width(), rect.height(), 1, GSTexture::Format::Color));
+			if (temp_tex)
+			{
+				temp_tex->Update(rect, s_unswizzle_buffer, pitch);
+				g_gs_device->StretchRect(temp_tex.get(), gpu24_tex, ShaderConvert::COPY, BilnIf(GSConfig.UserHacks_BilinearHack != GSBilinearDirtyMode::ForceNearest));
+			}
+			else // If we can't make a texture for scaling, we can at least have an unscaled one. But this should never happen.
+				gpu24_tex->Update(rect, s_unswizzle_buffer, pitch);
+		}
+		else
+			gpu24_tex->Update(rect, s_unswizzle_buffer, pitch);
+	}
+
+	return gpu24_tex;
 }
 
 GSTextureCache::Target* GSTextureCache::LookupDisplayTarget(GIFRegTEX0 TEX0, const GSVector2i& size, float scale, bool is_feedback)
@@ -8128,6 +8162,12 @@ void GSTextureCache::Target::RearrangeTarget(u32 new_bw, bool recycle)
 		const int new_y_size = ((new_valid.w + page_masks.y) & ~page_masks.y);
 		const GSVector2i new_scaled_size = {new_x_size * static_cast<int>(m_scale), new_y_size * static_cast<int>(m_scale)};
 
+		if (new_scaled_size.x > g_gs_device->GetMaxTextureSize() || new_scaled_size.y > g_gs_device->GetMaxTextureSize())
+		{
+			DbgCon.Warning("Rearrange would exceed device texture size limit of %d in one or more directions, aborting", g_gs_device->GetMaxTextureSize());
+			return;
+		}
+
 		GSTexture* tex = g_gs_device->CreateCompatible(m_texture, new_scaled_size, false);
 
 		if (!tex)
@@ -8484,7 +8524,7 @@ bool GSTextureCache::Target::ResizeTexture(int new_unscaled_width, int new_unsca
 	GSTexture* tex = g_gs_device->CreateCompatible(m_texture, new_size, clear, PreferReusedLabelledTexture());
 	if (!tex)
 	{
-		Console.Error("(ResizeTexture) Failed to allocate %dx%d texture from %dx%d texture", size.x, size.y, new_size.x, new_size.y);
+		Console.Error("TC: ResizeTexture failed to allocate %dx%d texture from %dx%d texture", size.x, size.y, new_size.x, new_size.y);
 		return false;
 	}
 
@@ -8544,6 +8584,73 @@ bool GSTextureCache::Target::ResizeTexture(int new_unscaled_width, int new_unsca
 
 	UpdateTextureDebugName();
 
+	return true;
+}
+
+bool GSTextureCache::Target::RescaleTarget(float new_scale, const GSVector2i& new_unscaled_size, const bool use_bilinear)
+{
+	pxAssert(new_unscaled_size.x >= m_unscaled_size.x && new_unscaled_size.y >= m_unscaled_size.y);
+
+	if (m_scale == new_scale)
+		return true;
+
+	const bool is_upscaling = new_scale > m_scale;
+	const bool clear = is_upscaling || new_unscaled_size != m_unscaled_size;
+	const GSVector2i new_size = ScaleRenderTargetSize(new_unscaled_size, new_scale);
+
+	GSTexture* tex = g_gs_device->CreateCompatible(m_texture, new_size, clear, PreferReusedLabelledTexture());
+	if (!tex)
+	{
+		Console.Error("TC: RescaleTarget failed to allocate %dx%d texture", new_size.x, new_size.y);
+		return false;
+		
+	}
+	if (m_texture->GetState() == GSTexture::State::Dirty) 
+	{
+		float shift = 0.0f;
+
+		if (tex->IsDepthLike() && (GSConfig.UserHacks_HalfPixelOffset == GSHalfPixelOffset::Native || GSConfig.UserHacks_HalfPixelOffset == GSHalfPixelOffset::Normal))
+		{
+			// HPO Native offsets to the half pixel centre to try and preserve positioning, so we need to account for this as accurately as possible when scaling. Depth is a fickle beast.
+			const float scale_ratio = is_upscaling ? (new_scale / m_scale) : (m_scale / new_scale);
+			const float pixel_offset = std::floor((scale_ratio - 1.0f) * 0.5f) + 0.5f;
+			shift = is_upscaling ? (0.5f - pixel_offset / scale_ratio) : (pixel_offset - scale_ratio * 0.5f);
+		}
+
+		const GSVector4 unscaled_rect(GSVector4i::loadh(m_unscaled_size));
+		const GSVector4 src_size(GSVector4(m_texture->GetSize()).xyxy());
+		const GSVector4 src_rect((unscaled_rect * GSVector4(m_scale) + GSVector4(shift)) / src_size);
+		const bool bilinear_upscale = (is_upscaling && tex->IsDepthLike()) || use_bilinear;
+		g_gs_device->StretchRectAuto(m_texture, src_rect, tex, unscaled_rect * GSVector4(new_scale), BilnIf(bilinear_upscale));
+		
+	}
+	else if (m_texture->GetState() == GSTexture::State::Cleared)
+	{
+		// Otherwise just pass the clear through.
+		if (tex->IsDepthLike())
+			g_gs_device->ClearDepth(tex, m_texture->GetClearDepth());
+		else
+			g_gs_device->ClearRenderTarget(tex, m_texture->GetClearColor());
+	}
+	else
+	{
+		g_gs_device->InvalidateRenderTarget(tex);
+	}
+
+	g_texture_cache->m_target_memory_usage = (g_texture_cache->m_target_memory_usage - m_texture->GetMemUsage()) + tex->GetMemUsage();
+
+	// If we're changing resolution scale, just toss the texture, it's not going to get reused.
+	// TODO: Check this is true.
+	if (!tex->IsDepthLike() && ((!GSConfig.UserHacks_NativePaletteDraw && !m_downscaled && new_scale != 1.0f) ||
+		(m_scale != 1.0f && new_scale != 1.0f)))
+		delete m_texture;
+	else
+		g_gs_device->Recycle(m_texture);
+
+	m_texture = tex;
+	m_scale = new_scale;
+	m_unscaled_size = new_unscaled_size;
+	UpdateTextureDebugName();
 	return true;
 }
 

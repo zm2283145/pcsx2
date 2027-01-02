@@ -203,6 +203,9 @@ private:
 		}
 	};
 
+	/// PS1 GPU24 temp texture, cleared at the end of vsync.
+	GSDevice::RecycledTexture m_temp_gpu24_output;
+
 	bool HasEEUpload(GSVector4i r);
 	CLUTDrawTestResult PossibleCLUTDraw();
 	CLUTDrawTestResult PossibleCLUTDrawAggressive();
@@ -292,7 +295,6 @@ private:
 	void FinishSplitClear();
 
 	bool NeedsBlending();
-	bool IsSpriteDirectCopy();
 	bool IsRTWritten();
 	bool IsDepthAlwaysPassing();
 	bool IsUsingCsInBlend();
@@ -418,6 +420,9 @@ public:
 
 	/// Compute the drawlist (if not already present) and bounding boxes for the current draw.
 	std::size_t ComputeDrawlistGetSize(float scale);
+
+	/// Expand bboxes and draw area by 1 GS pixel to account for upscaling hacks.
+	void ExpandDrawlistBBoxesForUpscaling(float scale);
 
 	/// Does the current draw allow using AA1 coverage (if AA1 is enabled).
 	bool IsCoverageAlphaSupported() override;

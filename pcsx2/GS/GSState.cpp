@@ -2524,7 +2524,9 @@ void GSState::FlushPrim()
 		{
 			const u32 FRAME_FBP = m_context->FRAME.FBP;
 			if ((m_regs->DISP[0].DISPFB.FBP == FRAME_FBP && m_regs->PMODE.EN1) ||
-				(m_regs->DISP[1].DISPFB.FBP == FRAME_FBP && m_regs->PMODE.EN2))
+				(m_regs->DISP[1].DISPFB.FBP == FRAME_FBP && m_regs->PMODE.EN2) ||
+				(m_scanmask_used && PCRTCDisplays.PCRTCDisplays[0].FBP == FRAME_FBP && m_regs->PMODE.EN1) ||
+				(m_scanmask_used && PCRTCDisplays.PCRTCDisplays[1].FBP == FRAME_FBP && m_regs->PMODE.EN2))
 			{
 				g_perfmon.AddDisplayFramebufferSpriteBlit();
 			}
@@ -4266,7 +4268,7 @@ GSState::PRIM_OVERLAP GSState::GetPrimitiveOverlapDrawlistImpl(bool save_drawlis
 			bboxf = bboxf.floor().xyzw(bboxf.ceil());
 			bbox = GSVector4i(bboxf);
 		}
-		// floor min, ceil max, and +1 on all sides for bilinear.
+		// Floor min, ceil max, and +1 on bottom-right for bilinear.
 		bbox = (bbox + GSVector4i(-0x10, -0x10, 0x1F, 0x1F)).sra32<4>();
 		return bbox;
 	};
@@ -7135,7 +7137,7 @@ void GSState::GSPCRTCRegs::SetVideoMode(GSVideoMode videoModeIn)
 // Enable each of the displays.
 void GSState::GSPCRTCRegs::EnableDisplays(GSRegPMODE pmode, GSRegSMODE2 smode2, bool smodetoggle)
 {
-	PCRTCDisplays[0].enabled = pmode.EN1;
+	PCRTCDisplays[0].enabled = pmode.EN1 && (!pmode.MMOD || pmode.ALP);
 	PCRTCDisplays[1].enabled = pmode.EN2;
 
 	interlaced = smode2.INT && IsAnalogue();
@@ -7166,6 +7168,11 @@ bool GSState::GSPCRTCRegs::FrameWrap()
 bool GSState::GSPCRTCRegs::FrameRectMatch()
 {
 	return PCRTCSameSrc;
+}
+
+bool GSState::GSPCRTCRegs::BothEnabled()
+{
+	return PCRTCDisplays[0].enabled && PCRTCDisplays[1].enabled;
 }
 
 GSVector2i GSState::GSPCRTCRegs::GetResolution()

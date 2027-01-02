@@ -144,6 +144,8 @@ void GSRendererHW::VSync(u32 field, bool registers_written, bool idle_frame)
 	m_skip_offset = 0;
 
 	GSRenderer::VSync(field, registers_written, idle_frame);
+
+	m_temp_gpu24_output.reset();
 }
 
 GSTexture* GSRendererHW::GetOutput(int i, float& scale, int& y_offset)
@@ -166,6 +168,17 @@ GSTexture* GSRendererHW::GetOutput(int i, float& scale, int& y_offset)
 	TEX0.TBP0 = curFramebuffer.Block();
 	TEX0.TBW = curFramebuffer.FBW;
 	TEX0.PSM = curFramebuffer.PSM;
+
+	// PS1 only. There won't be a target for this since GPU24 is a special packing of 16bit (uploaded only).
+	if (TEX0.PSM == PSGPU24)
+	{
+		if (i == 1) // Circuit 1 (0) only.
+			return nullptr;
+
+		scale = GetTextureScaleFactor();
+		m_temp_gpu24_output.reset(g_texture_cache->CreateGPU24Output(TEX0, framebufferSize, scale));
+		return m_temp_gpu24_output.get();
+	}
 
 	if (GSTextureCache::Target* rt = g_texture_cache->LookupDisplayTarget(TEX0, framebufferSize, GetTextureScaleFactor(), false))
 	{
@@ -2150,65 +2163,6 @@ bool GSRendererHW::NeedsBlending()
 	const u32 temp_fbmask = (GSLocalMemory::m_psm[m_cached_ctx.FRAME.PSM].bpp == 16) ? 0x00F8F8F8 : 0x00FFFFFF;
 	const bool FBMASK_skip = (m_cached_ctx.FRAME.FBMSK & temp_fbmask) == temp_fbmask;
 	return PRIM->ABE && !FBMASK_skip;
-}
-
-bool GSRendererHW::IsSpriteDirectCopy()
-{
-	if (m_vt.m_primclass != GS_SPRITE_CLASS || m_prim_overlap == PRIM_OVERLAP_YES)
-		return false;
-
-	GSVertex* v = &m_vertex->buff[0];
-	GSIndexBuff& idx_buff = *m_index;
-	const GSVector2i ofxy = GSVector2i(m_context->XYOFFSET.OFX, m_context->XYOFFSET.OFY);
-
-	if (PRIM->FST)
-	{
-		for (u32 i = 0; i < idx_buff.tail; i += 2)
-		{
-			const u32 index_first = idx_buff.buff[i];
-			const u32 index_last = idx_buff.buff[i + 1];
-
-			// if the draw is ahead of the read, it's going to be a problem.
-			if ((static_cast<int>(v[index_first].U >> 4) - (static_cast<int>(v[index_first].XYZ.X) - ofxy.x) / 16) < 0)
-				return false;
-			if ((static_cast<int>(v[index_last].U >> 4) - (static_cast<int>(v[index_last].XYZ.X) - ofxy.x) / 16) < 0)
-				return false;
-			if ((static_cast<int>(v[index_first].V >> 4) - (static_cast<int>(v[index_first].XYZ.Y) - ofxy.y) / 16) < 0)
-				return false;
-			if ((static_cast<int>(v[index_last].V >> 4) - (static_cast<int>(v[index_last].XYZ.Y) - ofxy.y) / 16) < 0)
-				return false;
-		}
-	}
-	else
-	{
-		for (u32 i = 0; i < idx_buff.tail; i += 2)
-		{
-			const u32 index_first = idx_buff.buff[i];
-			const u32 index_last = idx_buff.buff[i + 1];
-
-			const int first_u = static_cast<int>((v[index_first].ST.S / v[index_last].RGBAQ.Q) * (1 << m_cached_ctx.TEX0.TW));
-
-			if ((first_u - (static_cast<int>(v[index_first].XYZ.X) - ofxy.x) / 16) < 0)
-				return false;
-
-			const int second_u = static_cast<int>((v[index_last].ST.S / v[index_last].RGBAQ.Q) * (1 << m_cached_ctx.TEX0.TW));
-
-			if ((second_u - (static_cast<int>(v[index_last].XYZ.X) - ofxy.x) / 16) < 0)
-				return false;
-
-			const int first_v = static_cast<int>((v[index_first].ST.T / v[index_last].RGBAQ.Q) * (1 << m_cached_ctx.TEX0.TH));
-
-			if ((first_v - (static_cast<int>(v[index_first].XYZ.Y) - ofxy.y) / 16) < 0)
-				return false;
-
-			const int second_v = static_cast<int>((v[index_last].ST.T / v[index_last].RGBAQ.Q) * (1 << m_cached_ctx.TEX0.TH));
-
-			if ((second_v - (static_cast<int>(v[index_last].XYZ.Y) - ofxy.y) / 16) < 0)
-				return false;
-		}
-	}
-
-	return true;
 }
 
 bool GSRendererHW::IsRTWritten()
@@ -4445,12 +4399,7 @@ void GSRendererHW::Draw()
 
 		if (ds && ds->m_scale != target_scale)
 		{
-			const GSVector2i unscaled_size(ds->m_unscaled_size.x, ds->m_unscaled_size.y);
-			ds->m_scale = 1;
-			ds->ResizeTexture(ds->m_unscaled_size.x * target_scale, ds->m_unscaled_size.y * target_scale, true, true, GSVector4i::loadh(ds->m_unscaled_size * target_scale));
-			// Slightly abusing the texture resize.
-			ds->m_scale = target_scale;
-			ds->m_unscaled_size = unscaled_size;
+			ds->RescaleTarget(target_scale, ds->m_unscaled_size);
 			ds->m_downscaled = rt->m_downscaled;
 		}
 		// The target might have previously been a C32 format with valid alpha. If we're switching to C24, we need to preserve it.
@@ -7252,7 +7201,7 @@ void GSRendererHW::EmulateBlending(int rt_alpha_min, int rt_alpha_max, DATEOptio
 		((m_conf.ps.dst_fmt != GSLocalMemory::PSM_FMT_16) || ((blend_ad || alpha_eq_less_one || alpha_eq_one) && blend.op != GSDevice::OP_ADD));
 
 	// Clear color blending setup. Depending on the alpha, format, formula we can fully hw emulate it.
-	const bool blend_hw1 = !!(blend_flag & (BLEND_HW1) && (alpha_eq_less_one || (!blend_ad && m_conf.ps.dst_fmt != GSLocalMemory::PSM_FMT_16) || alpha_c1_high_no_rta_correct));
+	const bool blend_hw1 = !!(blend_flag & (BLEND_HW1) && !(blend_ad && alpha_c1_high_no_rta_correct) && m_conf.ps.dst_fmt != GSLocalMemory::PSM_FMT_16);
 	const bool blend_hw2 = !!(blend_flag & (BLEND_HW2) && (alpha_eq_less_one || m_conf.ps.dst_fmt != GSLocalMemory::PSM_FMT_16));
 	const bool blend_hw1_hw2 = blend_hw1 || blend_hw2;
 
@@ -7825,8 +7774,8 @@ __fi void GSRendererHW::SetupDualSourceBlend()
 	{
 		m_conf.blend_multi_pass.no_color1 = !m_conf.blend_multi_pass.blend.HasDualSourceBlendFactor();
 	}
-	const GSDevice::FeatureSupport& features = g_gs_device->Features();
-	pxAssert(m_conf.ps.no_color1 || !features.framebuffer_fetch); // No DSB with FB fetch.
+	pxAssert(m_conf.ps.no_color1 || !(g_gs_device->Features().framebuffer_fetch &&
+		(m_conf.require_full_barrier || m_conf.require_one_barrier))); // No DSB with FB fetch.
 	pxAssert(m_conf.ps.no_color1 || !m_conf.ps.HasColorROV()); // No DSB with color ROV.
 	pxAssert(m_conf.ps.no_color1 || !(m_conf.require_full_barrier ||
 		(m_conf.require_one_barrier && m_prim_overlap == PRIM_OVERLAP_NO))); // No DSB with barriers.
@@ -8689,7 +8638,7 @@ __ri void GSRendererHW::HandleTextureHazards(const GSTextureCache::Target* rt, c
 			{
 				const GSVector4i src_box_rect = tmm.coverage;
 				const GSVector4i src_rect = src_box_rect + source_region.GetRect(rt->GetUnscaledSize().x, rt->GetUnscaledSize().y).xyxy();
-				const bool can_read_direct = m_r.rintersect(src_rect).rempty() ? true : IsSpriteDirectCopy();
+				const bool can_read_direct = m_r.rintersect(src_rect).rempty();
 
 				// If the two don't overlap, there's no need to copy.
 				if (can_read_direct)
@@ -8736,7 +8685,7 @@ __ri void GSRendererHW::HandleTextureHazards(const GSTextureCache::Target* rt, c
 			{
 				const GSVector4i src_box_rect = tmm.coverage;
 				const GSVector4i src_rect = src_box_rect + source_region.GetRect(ds->GetUnscaledSize().x, ds->GetUnscaledSize().y).xyxy();
-				const bool can_read_direct = m_r.rintersect(src_rect).rempty() ? true : IsSpriteDirectCopy();
+				const bool can_read_direct = m_r.rintersect(src_rect).rempty();
 
 				// If the two don't overlap, there's no need to copy.
 				if (can_read_direct)
@@ -9078,7 +9027,7 @@ bool GSRendererHW::CanUseTexIsFB(const GSTextureCache::Target* rt, const GSTextu
 	const bool is_quads = (m_vt.m_primclass == GS_SPRITE_CLASS || m_prim_overlap == PRIM_OVERLAP_NO);
 	if (is_quads)
 	{
-		// No bilinear for tex-is-fb.
+		// No bilinear for tex-is-fb. If read == write, the draw doesn't get bilinar filtered, so we can exclude those too.
 		if (m_vt.IsLinear())
 		{
 			GL_CACHE("HW: Disabling tex-is-fb due to bilinear sampling.");
@@ -9425,19 +9374,19 @@ void GSRendererHW::EmulateAlphaTestSecondPass()
 			m_conf.alpha_second_pass.ps.afail = PS_AFAIL::KEEP;
 		}
 
-		if (m_conf.require_full_barrier ||
-			(m_conf.require_one_barrier && m_prim_overlap == PRIM_OVERLAP_NO) ||
-			g_gs_device->Features().framebuffer_fetch)
-		{
-			GL_INS("HW: Alpha test: RGB_ONLY_DSB => RGB_ONLY due to FB fetch or barriers.");
-			m_conf.ps.afail = PS_AFAIL::RGB_ONLY;
-		}
-
 		// Setup for RBG_ONLY dual source blend selection
 		if (m_conf.ps.afail == PS_AFAIL::RGB_ONLY_DSB)
 		{
 			pxAssert(m_conf.alpha_test == GSHWDrawConfig::AlphaTestMode::SIMPLE_RGB_ONLY);
-			if (!m_conf.blend.enable)
+
+			if (m_conf.require_full_barrier ||
+				(m_conf.require_one_barrier && m_prim_overlap == PRIM_OVERLAP_NO) ||
+				g_gs_device->Features().framebuffer_fetch)
+			{
+				GL_INS("HW: Alpha test: RGB_ONLY_DSB => RGB_ONLY due to FB fetch or barriers.");
+				m_conf.ps.afail = PS_AFAIL::RGB_ONLY;
+			}
+			else if (!m_conf.blend.enable)
 			{
 				m_conf.blend = GSHWDrawConfig::BlendState(true, GSDevice::CONST_ONE, GSDevice::CONST_ZERO,
 					GSDevice::OP_ADD, GSDevice::SRC1_ALPHA, GSDevice::INV_SRC1_ALPHA, false, 0);
@@ -9810,6 +9759,12 @@ __ri void GSRendererHW::DrawPrims(GSTextureCache::Target* rt, GSTextureCache::Ta
 	const GSVector4i scissor(GSVector4i(GSVector4(rtscale) * GSVector4(hacked_scissor)).rintersect(GSVector4i::loadh(rtsize)));
 
 	m_conf.drawarea = m_channel_shuffle ? scissor : scissor.rintersect(ComputeBoundingBoxRT(rtsize, rtscale));
+
+	if (m_conf.drawlist_bbox && rt && rt->m_scale > 1.0f &&
+		g_gs_device->Features().multidraw_fb_copy)
+	{
+		ExpandDrawlistBBoxesForUpscaling(rt->m_scale);
+	}
 
 	const GSVector4i tex_region = tex ? tex->GetRegionRect() : GSVector4i::zero();
 	m_conf.samplearea = m_channel_shuffle ? scissor :
@@ -11438,6 +11393,20 @@ std::size_t GSRendererHW::ComputeDrawlistGetSize(float scale)
 		GetPrimitiveOverlapDrawlist(true, save_bbox, scale);
 	}
 	return m_drawlist.size();
+}
+
+void GSRendererHW::ExpandDrawlistBBoxesForUpscaling(float scale)
+{
+	const int expand = static_cast<int>(std::ceil(scale));
+	const GSVector4i vexpand(-expand, -expand, expand, expand);
+	const GSVector4i rt_rect = m_conf.rt->GetRect();
+
+	m_conf.drawarea = (m_conf.drawarea + vexpand).rintersect(rt_rect);
+
+	for (GSVector4i& bbox : m_drawlist_bbox)
+	{
+		bbox = (bbox + vexpand).rintersect(rt_rect);
+	}
 }
 
 bool GSRendererHW::IsCoverageAlphaSupported()

@@ -42,6 +42,11 @@ ALCH-00003:
   name-sort: "しょこら maid cafe curio [げんていばん]"
   name-en: "Chocolat Maid Cafe Curio [Limited Edition]"
   region: "NTSC-J"
+ALCH-00004:
+  name: "デュエルセイヴァー ディスティニー [メサイアボックス]"
+  name-sort: "でゅえるせいゔぁー でぃすてぃにー [めさいあぼっくす]"
+  name-en: "Duel Savior Destiny [Messiah Box]"
+  region: "NTSC-J"
 ALCH-00005:
   name: "はるのあしおと -Step of Spring- パクパクパック [限定版]"
   name-sort: "はるのあしおと Step of Spring ぱくぱくぱっく [げんていばん]"
@@ -106,11 +111,6 @@ ALCH-00028:
   name: "花と乙女に祝福を ～春風の贈り物～ [聖ルピナスBOX]"
   name-sort: "はなとおとめにしゅくふくを はるかぜのおくりもの [せいんとるぴなすBOX]"
   name-en: "Hana to Otome ni Shukufuku wo - Harukaze no Okurimono [Saint Box]"
-  region: "NTSC-J"
-ALCH-0004:
-  name: "デュエルセイヴァー ディスティニー [メサイアボックス]"
-  name-sort: "でゅえるせいゔぁー でぃすてぃにー [めさいあぼっくす]"
-  name-en: "Duel Savior Destiny [Messiah Box]"
   region: "NTSC-J"
 CPCS-01005:
   name: "ガンサバイバー4 バイオハザード ヒーローズ ネバー ダイ WITH ガンコン2"
@@ -1985,8 +1985,8 @@ SCAJ-20118:
     halfPixelOffset: 4 # Fixes misalignment bloom effects.
     nativeScaling: 2 # Fixes bloom alignment.
 SCAJ-20119:
-  name: "グラディエーター - ロード トゥー フリーダム"
-  name-sort: "ぐらでぃえーたー  - ろーど とぅー ふりーだむ"
+  name: "グラディエーター -ロード トゥー フリーダム-"
+  name-sort: "ぐらでぃえーたー  -ろーど とぅー ふりーだむ-"
   name-en: "Gladiator - Road to Freedom"
   region: "NTSC-J"
   gsHWFixes:
@@ -2382,8 +2382,8 @@ SCAJ-20170:
   clampModes: *gran-turismo-4-clamp-modes
   gsHWFixes: *gran-turismo-4-gs-fixes
 SCAJ-20171:
-  name: "絶体絶命都市2 - 凍てついた記憶たち"
-  name-sort: "ぜったいぜつめいとし いてついたきおくたち"
+  name: "絶体絶命都市2 -凍てついた記憶たち-"
+  name-sort: "ぜったいぜつめいとし -いてついたきおくたち-"
   name-en: "Zettai Zetsumei Toshi 2 - Itetsuita Kioku Tachi"
   region: "NTSC-J"
   gsHWFixes:
@@ -8403,9 +8403,9 @@ SCPM-85301:
   region: "NTSC-J"
   gsHWFixes: *gran-turismo-3-gs-fixes
 SCPM-85302:
-  name: "みんなのGOLF オンライン"
-  name-sort: "みんなのごるふ おんらいん"
-  name-en: "Minna no Golf Online"
+  name: "みんなのGOLF オンライン - β版"
+  name-sort: "みんなのごるふ おんらいん - べーたばん"
+  name-en: "Minna no Golf Online - β Version"
   region: "NTSC-J"
 SCPM-85303:
   name: "スペサルディスク2003"
@@ -8529,7 +8529,7 @@ SCPS-11009:
   gsHWFixes:
     halfPixelOffset: 2 # Fixes blurriness.
 SCPS-11010:
-  name: "夜明けのマリコ パフォーマンスパック {マイク同梱版}"
+  name: "夜明けのマリコ パフォーマンスパック [マイク同梱版]"
   name-sort: "よあけのまりこ ぱふぉーまんすぱっく [まいくどうこんばん]"
   name-en: "Yoake no Mariko [with Microphone]"
   region: "NTSC-J"
@@ -13895,7 +13895,6 @@ SLED-52441:
     halfPixelOffset: 5 # Fixes depth line.
     textureInsideRT: 1 # Fixes shadow and sky rendering.
     nativeScaling: 2 # Fixes light rays.
-    deinterlace: 9 # Any other method causes very bad lines on movement of the camera.
 SLED-52473:
   name: "Transformers - Optimus Prime [Demo]"
   region: "PAL-E"
@@ -13905,7 +13904,6 @@ SLED-52473:
     halfPixelOffset: 5 # Fixes depth line.
     textureInsideRT: 1 # Fixes shadow and sky rendering.
     nativeScaling: 2 # Fixes light rays.
-    deinterlace: 9 # Any other method causes very bad lines on movement of the camera.
 SLED-52474:
   name: "Transformers - Red Alert [Demo]"
   region: "PAL-E"
@@ -13915,7 +13913,6 @@ SLED-52474:
     halfPixelOffset: 5 # Fixes depth line.
     textureInsideRT: 1 # Fixes shadow and sky rendering.
     nativeScaling: 2 # Fixes light rays.
-    deinterlace: 9 # Any other method causes very bad lines on movement of the camera.
 SLED-52476:
   name: "UEFA Euro 2004 - Portugal [Demo]"
   region: "PAL-M5"
@@ -20298,7 +20295,6 @@ SLES-52388:
     halfPixelOffset: 5 # Fixes depth line.
     textureInsideRT: 1 # Fixes shadow and sky rendering.
     nativeScaling: 2 # Fixes light rays.
-    deinterlace: 9 # Any other method causes very bad lines on movement of the camera.
 SLES-52392:
   name: "Combat Elite - WWII Paratroopers [Preview]"
   region: "PAL-E"
@@ -20934,6 +20930,8 @@ SLES-52598:
   name: "Dancing Stage Fusion"
   region: "PAL-M5"
   compat: 5
+  gameFixes:
+    - EETimingHack # Fixes EE running too fast and getting ahead of the GIF DMA.
 SLES-52599:
   name: "Metal Slug 3"
   region: "PAL-M5"
@@ -22895,6 +22893,8 @@ SLES-53203:
 SLES-53218:
   name: "Dancing Stage MAX"
   region: "PAL-M5"
+  gameFixes:
+    - EETimingHack # Fixes EE running too fast and getting ahead of the GIF DMA.
 SLES-53219:
   name: "Winx Club"
   region: "PAL-M5"
@@ -23043,7 +23043,6 @@ SLES-53309:
     halfPixelOffset: 5 # Fixes depth line.
     textureInsideRT: 1 # Fixes shadow and sky rendering.
     nativeScaling: 2 # Fixes light rays.
-    deinterlace: 9 # Any other method causes very bad lines on movement of the camera.
 SLES-53311:
   name: "Graffiti Kingdom"
   region: "PAL-M5"
@@ -32056,7 +32055,6 @@ SLKA-25175:
     halfPixelOffset: 5 # Fixes depth line.
     textureInsideRT: 1 # Fixes shadow and sky rendering.
     nativeScaling: 2 # Fixes light rays.
-    deinterlace: 9 # Any other method causes very bad lines on movement of the camera.
 SLKA-25176:
   name: "펌프 잇 업 익시드"
   name-en: "Pump It Up - Exceed"
@@ -38255,9 +38253,9 @@ SLPM-62182:
   name-en: "Top Gun - Ace of the Sky"
   region: "NTSC-J"
 SLPM-62183:
-  name: "真・三國無双 [コーエースプリングパック]"
-  name-sort: "しんさんごくむそう [コーエースプリングパック]"
-  name-en: "Shin Sangoku Musou [KOEI Spring Pack]"
+  name: "真・三國無双 [真・三國無双 & 真・三國無双2 コーエー2002スプリングパック]"
+  name-sort: "しんさんごくむそう [しん さんごくむそう & しん さんごくむそう2 こーえー2002すぷりんぐぱっく]"
+  name-en: "Shin Sangoku Musou [KOEI 2002 Spring Pack]"
   region: "NTSC-J"
 SLPM-62184:
   name: "三國志Ⅷ [三國志Ⅷ & 三國志Ⅶ コーエー2002スプリングパック]"
@@ -40206,12 +40204,6 @@ SLPM-62552:
   name-en: "Super Shanghai 2005"
   region: "NTSC-J"
   compat: 5
-  patches:
-    default:
-      content: |-
-        // Sets CD Read command to blocking to prevent CDVD Reset collision on boot
-        comment=patch by kr_ps2
-        patch=1,IOP,000760B0,word,24040001
 SLPM-62553:
   name: "SEGA AGES 2500シリーズ Vol.17 PHANTASY STAR generation:2"
   name-sort: "せが えいじす 2500しりーず Vol.17 PHANTASY STAR generation:2"
@@ -42386,9 +42378,9 @@ SLPM-65145:
   name-en: "Tokimeki Memorial - Girl's Side"
   region: "NTSC-J"
 SLPM-65146:
-  name: "真・三國無双2 [コーエースプリングパック]"
-  name-sort: "しんさんごくむそう2 [こーえーすぷりんぐぱっく]"
-  name-en: "Shin Sangoku Musou 2 [KOEI Spring Pack]"
+  name: "真・三國無双2 [真・三國無双 & 真・三國無双2 コーエー2002スプリングパック]"
+  name-sort: "しんさんごくむそう2 [しん さんごくむそう & しん さんごくむそう2 こーえー2002すぷりんぐぱっく]"
+  name-en: "Shin Sangoku Musou 2 [KOEI 2002 Spring Pack]"
   region: "NTSC-J"
 SLPM-65148:
   name: "電車でGO！ ～旅情編～"
@@ -42724,42 +42716,6 @@ SLPM-65209:
     nativeScaling: 2 # Fixes post effects.
     roundSprite: 1 # Fixes door transition vertical lines and mini-map artifacts.
     textureInsideRT: 1 # Fixes missing battle effects.
-  patches:
-    BEC32D49:
-      content: |-
-        author=kr_ps2
-        //Patch custom CDVDMAN to behave like normal one, properly synced.
-        //Increase stack so iReferEventFlagStatus does not corrupt $ra.
-        patch=1,IOP,0002511C,word,27BDFFA0
-        patch=1,IOP,0002524C,word,27BD0060
-        //Save a0
-        patch=1,IOP,00025150,word,AFA40040
-        patch=1,IOP,0002523C,word,8FA40040
-        //Patch out PowerOff checks.
-        patch=1,IOP,000251A0,word,00000000
-        patch=1,IOP,000251A4,word,00000000
-        patch=1,IOP,000251A8,word,00000000
-        patch=1,IOP,000251AC,word,00000000
-        patch=1,IOP,000251B0,word,00000000
-        //Execute removed iReferEventFlagStatus
-        patch=1,IOP,000251B4,word,3C040003    //lui    a0,0x0003
-        patch=1,IOP,000251B8,word,8C84D368    //lw    a0,-0x2C98(a0)
-        patch=1,IOP,000251BC,word,0C00AFD3    //jal    pos_0002BF4C iReferEventFlagStatus
-        patch=1,IOP,000251C0,word,27A50018    //addiu   $a1, $sp, 0x18
-        patch=1,IOP,000251C4,word,8FA20024    //lw      $v0, 0x24($sp)
-        patch=1,IOP,000251C8,word,30420020    //andi    $v0, 0x20
-        patch=1,IOP,000251CC,word,1440001A    //bnez    v0,pos_00025238
-        patch=1,IOP,000251D0,word,00000000    //nop
-        //Check event flags.
-        //Clear flag if needed.
-        patch=1,IOP,000251D4,word,8FA40040 //lw $a0, 0x40($sp)
-        patch=1,IOP,000251D8,word,90820001 //lbu $v0, 1($a0)
-        patch=1,IOP,000251DC,word,14400016 //bnez $v0, 0x5c
-        patch=1,IOP,000251E0,word,24020001 //addiu $v0, $zero, 1
-        patch=1,IOP,000251E4,word,08009480 //j 0x25200
-        patch=1,IOP,000251E8,word,AC8200BC //nop
-        //Force jump to execute iReferEventFlagStatus
-        patch=1,IOP,00025198,word,0800946D
 SLPM-65210:
   name: "超・バトル封神 [超・バトル封神 & 封神演義2 プレミアムパック]"
   name-sort: "ちょう・ばとるほうしん [ちょう・ばとるほうしん&ほうしんえんぎ2 ぷれみあむぱっく]"
@@ -43654,6 +43610,8 @@ SLPM-65358:
   name: "Dance Dance Revolution EXTREME"
   name-sort: "だんすだんすれぼりゅーしょん えくすとりーむ"
   name-en: "Dance Dance Revolution EXTREME"
+  gameFixes:
+    - EETimingHack # Fixes EE running too fast and getting ahead of the GIF DMA.
   region: "NTSC-J"
   compat: 5
 SLPM-65359:
@@ -46886,6 +46844,8 @@ SLPM-65904:
   name-sort: "ばるどふぉーす えぐぜ"
   name-en: "Baldr Force EXE"
   region: "NTSC-J"
+  gsHWFixes:
+    cpuCLUTRender: 1 # Fixes broken rendering.
 SLPM-65906:
   name: "サクラ大戦3 ～巴里は燃えているか～"
   name-sort: "さくらたいせん3 ぱりはもえているか"
@@ -48324,8 +48284,8 @@ SLPM-66131:
     nativeScaling: 2 # Fixes post effect position and alignment.
     autoFlush: 1 # Fixes light glow and alignment.
 SLPM-66132:
-  name: "グラディエーター ～ロード トゥー フリーダム REMIX～"
-  name-sort: "ぐらでぃえーたー ～ろーど とぅー ふりーだむ りみっくす～"
+  name: "グラディエーター -ロード トゥー フリーダム REMIX-"
+  name-sort: "ぐらでぃえーたー -ろーど とぅー ふりーだむ りみっくす-"
   name-en: "Gladiator - Road to Freedom Remix"
   region: "NTSC-J"
   gsHWFixes:
@@ -49065,6 +49025,8 @@ SLPM-66242:
   name-en: "Dance Dance Revolution Strike"
   region: "NTSC-J"
   compat: 5
+  gameFixes:
+    - EETimingHack # Fixes EE running too fast and getting ahead of the GIF DMA.
 SLPM-66243:
   name: "ギャラクシーエンジェルⅡ ～絶対領域の扉～ [通常版]"
   name-sort: "ぎゃらくしーえんじぇる2 ぜったいりょういきのとびら [つうじょうばん]"
@@ -49819,6 +49781,8 @@ SLPM-66356:
   name-sort: "ばるどふぉーす えぐぜ [あるけべすと]"
   name-en: "Baldr Force EXE [Alchemist Best]"
   region: "NTSC-J"
+  gsHWFixes:
+    cpuCLUTRender: 1 # Fixes broken rendering.
 SLPM-66357:
   name: "ローゼンメイデン ドゥエルヴァルツァ [通常版]"
   name-sort: "ろーぜんめいでん どぅえるゔぁるつぁ [つうじょうばん]"
@@ -51180,8 +51144,8 @@ SLPM-66576:
   gsHWFixes:
     halfPixelOffset: 5 # Aligns post effects.
 SLPM-66577:
-  name: "グラディエーター ～ロード トゥー フリーダム REMIX～ [ERTAIN BEST]"
-  name-sort: "ぐらでぃえーたー ～ろーど とぅー ふりーだむ りみっくす～ [ERTAIN BEST]"
+  name: "グラディエーター -ロード トゥー フリーダム REMIX- [ERTAIN BEST]"
+  name-sort: "ぐらでぃえーたー -ろーど とぅー ふりーだむ りみっくす- [ERTAIN BEST]"
   name-en: "Gladiator - Road to Freedom Remix [ErtAin Best]"
   region: "NTSC-J"
   gsHWFixes:
@@ -53849,7 +53813,7 @@ SLPM-67011:
     halfPixelOffset: 5 # Corrects misaligned effects.
     autoFlush: 1 # Fixes sun going through walls.
 SLPM-67012:
-  name: "ゴッド・オブ・ウォー [Best Price"
+  name: "ゴッド・オブ・ウォー [Best Price]"
   name-sort: "ごっど・おぶ・うぉー [Best Price]"
   name-en: "God of War [Best Price]"
   region: "NTSC-J"
@@ -54252,6 +54216,11 @@ SLPM-68505:
   gsHWFixes:
     textureInsideRT: 1 # Fixes half screen.
     halfPixelOffset: 4 # Fixes post effects.
+SLPM-68506:
+  name: "機動戦士ガンダム ギレンの野望 ジオン独立戦争記  [講談社9誌連合企画特別版]"
+  name-sort: "きどうせんしがんだむ ぎれんのやぼう じおんどくりつせんそうき [こうだんしゃ9しれんごうきかくとくべつばん]"
+  name-en: "Gundam Gihren's Ambition [Koudansha 9-shi Rengou Kikaku Special Edition]"
+  region: "NTSC-J"
 SLPM-68509:
   name: "頭文字D Special Stage [講談社懸賞品]"
   name-sort: "いにしゃるD すぺしゃる すてーじ [こうだんしゃけんしょうひん]"
@@ -55441,8 +55410,6 @@ SLPS-20035:
   name-sort: "ぷろまーじゃん きわめ ねくすと"
   name-en: "Pro Mahjong Kiwame Next"
   region: "NTSC-J"
-  gameFixes:
-    - SkipMPEGHack # Fixes black screen.
 SLPS-20036:
   name: "マジカルスポーツ 2000 甲子園"
   name-sort: "まじかるすぽーつ 2000 こうしえん"
@@ -58838,8 +58805,8 @@ SLPS-25153:
   name-en: "Disney's Lilo and Stitch - Stitch no Daibouken"
   region: "NTSC-J"
 SLPS-25154:
-  name: "花と太陽と雨と Victor the Best"
-  name-sort: "はなとたいようとあめと Victor the Best"
+  name: "花と太陽と雨と [Victor the Best]"
+  name-sort: "はなとたいようとあめと [Victor the Best]"
   name-en: "Flower, Sun, and Rain [Victor The Best]"
   region: "NTSC-J"
   gsHWFixes:
@@ -59624,6 +59591,11 @@ SLPS-25283:
   name-sort: "いんたーるーど"
   name-en: "Interlude"
   region: "NTSC-J"
+SLPS-25284:
+  name: "機動戦士ガンダム めぐりあい宇宙 [通常版]"
+  name-sort: "きどうせんしがんだむ めぐりあいそら [つうじょうばん]"
+  name-en: "Kidou Senshi Gundam - Meguriai Sora [Standard Edition]"
+  region: "NTSC-J"
 SLPS-25287:
   name: "はじめの一歩2 VICTORIOUS ROAD"
   name-sort: "はじめのいっぽ2 VICTORIOUS ROAD"
@@ -59855,6 +59827,11 @@ SLPS-25324:
   name: "西風の狂詩曲 [初回限定版]"
   name-sort: "にしかぜのらぷそでぃ [しょかいげんていばん]"
   name-en: "Rhapsody of Zephyr, The [First Limited Edition]"
+  region: "NTSC-J"
+SLPS-25325:
+  name: "西風の狂詩曲 [通常版]"
+  name-sort: "にしかぜのらぷそでぃ [つうじょうばん]"
+  name-en: "Rhapsody of Zephyr, The [Standard Edition]"
   region: "NTSC-J"
 SLPS-25326:
   name: "エキサイティングプロレス 5 [限定版]"
@@ -60397,8 +60374,8 @@ SLPS-25404:
   name-en: "RPG Maker 3"
   region: "NTSC-J"
 SLPS-25405:
-  name: "東京魔人學園外法帖血風録 Best Collection"
-  name-sort: "とうきょうまじんがくえんげほうちょうけっぷうろく Best Collection"
+  name: "東京魔人學園外法帖血風録 [Best Collection]"
+  name-sort: "とうきょうまじんがくえんげほうちょうけっぷうろく [Best Collection]"
   name-en: "Tokyo Majin Gakuen - Kaihoujyou Kefurokou [Best Collection]"
   region: "NTSC-J"
 SLPS-25406:
@@ -60694,8 +60671,8 @@ SLPS-25450:
   gsHWFixes:
     estimateTextureRegion: 1 # Improves performance and reduces hash cache size.
 SLPS-25451:
-  name: "花と太陽と雨と Super Best Collection"
-  name-sort: "はなとたいようとあめと Super Best Collection"
+  name: "花と太陽と雨と [Super Best Collection]"
+  name-sort: "はなとたいようとあめと [Super Best Collection]"
   name-en: "Hana to Taiyou to Ame to [Super Best Collection]"
   region: "NTSC-J"
   gsHWFixes:
@@ -60724,8 +60701,8 @@ SLPS-25455:
   name-en: "Sanyo Pachinko Paradise 11"
   region: "NTSC-J"
 SLPS-25456:
-  name: "グラディエーター ～ロード トゥー フリーダム～"
-  name-sort: "ぐらでぃえーたー ～ろーど とぅー ふりーだむ～"
+  name: "グラディエーター -ロード トゥー フリーダム-"
+  name-sort: "ぐらでぃえーたー -ろーど とぅー ふりーだむ-"
   name-en: "Gladiator - Road to Freedom"
   region: "NTSC-J"
   gsHWFixes:
@@ -62852,8 +62829,8 @@ SLPS-25793:
   name-en: "Garou - Mark of the Wolves [NeoGeo Online Collection the Best]"
   region: "NTSC-J"
 SLPS-25794:
-  name: "クラスターエッジ～君を待つ未来への証～ Best Collection"
-  name-sort: "くらすたーえっじ きみをまつみらいへのあかし Best Collection"
+  name: "クラスターエッジ～君を待つ未来への証～ [Best Collection]"
+  name-sort: "くらすたーえっじ きみをまつみらいへのあかし [Best Collection]"
   name-en: "Cluster Edge [Best Collection]"
   region: "NTSC-J"
 SLPS-25795:
@@ -63192,8 +63169,8 @@ SLPS-25845:
   name-en: "Last Escort 2 - Shiya no Amai Toge"
   region: "NTSC-J"
 SLPS-25847:
-  name: "雨格子の館 一柳和、最初の受難 The Best Price"
-  name-sort: "あめこうしのやかた いちやなぎなごむ さいしょのじゅなん The Best Price"
+  name: "雨格子の館 一柳和、最初の受難 [The Best Price]"
+  name-sort: "あめこうしのやかた いちやなぎなごむ さいしょのじゅなん [The Best Price]"
   name-en: "Amekoushi no Kan [The Best Price]"
   region: "NTSC-J"
 SLPS-25848:
@@ -63274,9 +63251,9 @@ SLPS-25858:
   name-en: "Dengeki SP - Shakugan no Shana [Dengeki SP]"
   region: "NTSC-J"
 SLPS-25859:
-  name: "オレンジハニー 僕はキミに恋してる Best Collection"
-  name-sort: "おれんじはにー ぼくはきみにこいしてる Best Collection"
-  name-en: "Orange Honey - Boku ha Kimi ni Koishiteru [Best Version]"
+  name: "オレンジハニー 僕はキミに恋してる [Best Collection]"
+  name-sort: "おれんじはにー ぼくはきみにこいしてる [Best Collection]"
+  name-en: "Orange Honey - Boku ha Kimi ni Koishiteru [Best Collection]"
   region: "NTSC-J"
 SLPS-25860:
   name: "コードギアス 反逆のルルーシュ LOST COLORS"
@@ -64446,7 +64423,7 @@ SLPS-73222:
   name-en: "Harvest Moon - A Wonderful Life [PlayStation2 the Best]"
   region: "NTSC-J"
 SLPS-73223:
-  name: "鉄拳5 PlayStation 2 the Best"
+  name: "鉄拳5 [PlayStation2 the Best]"
   name-sort: "てっけん5 [PlayStation2 the Best]"
   name-en: "Tekken 5 [PlayStation2 the Best]"
   region: "NTSC-J"
@@ -68330,7 +68307,6 @@ SLUS-20668:
     halfPixelOffset: 5 # Fixes depth line.
     textureInsideRT: 1 # Fixes shadow and sky rendering.
     nativeScaling: 2 # Fixes light rays.
-    deinterlace: 9 # Any other method causes very bad lines on movement of the camera.
 SLUS-20669:
   name: "Resident Evil - Dead Aim"
   region: "NTSC-U"
@@ -69721,6 +69697,8 @@ SLUS-20916:
   name: "Dance Dance Revolution EXTREME"
   region: "NTSC-U"
   compat: 5
+  gameFixes:
+    - EETimingHack # Fixes EE running too fast and getting ahead of the GIF DMA.
 SLUS-20917:
   name: "Sonic Mega Collection Plus"
   region: "NTSC-U"
@@ -71318,6 +71296,8 @@ SLUS-21174:
   name: "Dance Dance Revolution EXTREME 2"
   region: "NTSC-U"
   compat: 5
+  gameFixes:
+    - EETimingHack # Fixes EE running too fast and getting ahead of the GIF DMA.
 SLUS-21175:
   name: "The Bible Game"
   name-sort: "Bible Game, The"
@@ -76057,7 +76037,6 @@ SLUS-28040:
     halfPixelOffset: 5 # Fixes depth line.
     textureInsideRT: 1 # Fixes shadow and sky rendering.
     nativeScaling: 2 # Fixes light rays.
-    deinterlace: 9 # Any other method causes very bad lines on movement of the camera.
 SLUS-28043:
   name: "Test Drive - Eve of Destruction [Trade Demo]"
   region: "NTSC-U"
@@ -76511,7 +76490,6 @@ SLUS-29107:
     halfPixelOffset: 5 # Fixes depth line.
     textureInsideRT: 1 # Fixes shadow and sky rendering.
     nativeScaling: 2 # Fixes light rays.
-    deinterlace: 9 # Any other method causes very bad lines on movement of the camera.
 SLUS-29108:
   name: "Def Jam - Fight for NY [Demo]"
   region: "NTSC-U"
